@@ -1,0 +1,30 @@
+[project]
+name = "financebench-rag"
+version = "0.1.0"
+description = "Evaluation-driven RAG over long financial filings (FinanceBench)."
+readme = "README.md"
+requires-python = ">=3.11"
+dependencies = [
+    "datasets",        # load PatronusAI/financebench
+    "pymupdf",         # PDF text extraction (baseline parser)
+    "pdfplumber",      # table extraction (experiment 2)
+    "sentence-transformers",
+    "faiss-cpu",
+    "rank-bm25",
+    "numpy",
+    "pandas",
+    "pyyaml",
+    "python-dotenv",
+    "tqdm",
+    "requests",
+]
+
+[project.optional-dependencies]
+dev = ["pytest", "ruff", "jupyter"]
+app = ["streamlit"]
+
+[tool.ruff]
+line-length = 100
+
+[tool.pytest.ini_options]
+testpaths = ["tests"]

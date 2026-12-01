@@ -1,0 +1,28 @@
+# Data (PDFs + dataset are downloaded, never committed; CC-BY-NC-4.0)
+data/*
+!data/README.md
+
+# Built indexes / caches
+indexes/
+.cache/
+
+# Per-run artifacts (predictions etc.). The summary table results/results.csv IS committed.
+results/runs/*
+!results/runs/.gitkeep
+
+# Secrets
+.env
+
+# Python
+__pycache__/
+*.py[cod]
+.venv/
+*.egg-info/
+.pytest_cache/
+.ruff_cache/
+.ipynb_checkpoints/
+
+# OS / editor
+.DS_Store
+.vscode/
+.idea/
