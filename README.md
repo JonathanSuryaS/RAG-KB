@@ -1,0 +1,81 @@
+# FinanceBench RAG
+
+> Given long financial filings, can my system find the right page and give the right answer,
+> and which design choices measurably improve that?
+
+An **evaluation-driven** RAG system over 10-K/10-Q filings, written in plain Python (no
+LangChain/LlamaIndex) so that each component can be swapped and measured on its own.
+Every answer returns **answer text + source document + cited page(s)**, which lets retrieval
+be scored separately from generation.
+
+## Results
+
+Reported on the held-out **test** split. Tuning used the dev split only (see [Evaluation protocol](#evaluation-protocol)).
+
+| Run | Change vs. previous | hit@1 | hit@3 | hit@5 | hit@10 | Answer acc. | Faithfulness |
+|---|---|---|---|---|---|---|---|
+| exp0 | Baseline: fixed chunks, dense top-5 | – | – | – | – | – | – |
+| exp1 | + metadata filter (company/year) | – | – | – | – | – | – |
+| exp2 | + table-aware parsing/chunking | – | – | – | – | – | – |
+| exp3 | + hybrid (BM25 + dense) | – | – | – | – | – | – |
+| exp4 | + reranker | – | – | – | – | – | – |
+
+The full log of runs is in [results/results.csv](results/results.csv) and the notes for each experiment are in [docs/experiments.md](docs/experiments.md).
+
+## Error analysis
+
+See [docs/error_analysis.md](docs/error_analysis.md).
+
+## Dataset
+
+[FinanceBench](https://huggingface.co/datasets/PatronusAI/financebench) open sample: 150 questions
+with reference answers, evidence text, and the gold document and page (CC-BY-NC-4.0). Only the
+PDFs referenced by these questions are downloaded. Neither the dataset nor the PDFs are committed.
+
+## Pipeline
+
+```
+PDF ──ingest──> chunks ──index──> dense (FAISS) / BM25 ──retrieve──> top-k ──generate──> answer + doc + pages
+                                                                          └──evaluate──> hit@k, accuracy, faithfulness
+```
+
+| Stage | File | Options to swap |
+|---|---|---|
+| Parse + chunk | [src/ingest.py](src/ingest.py) | `pymupdf` / `pdfplumber_tables`; `fixed` / `table_aware` |
+| Index | [src/index.py](src/index.py) | embedding model; BM25 on/off |
+| Retrieve | [src/retrieve.py](src/retrieve.py) | dense / hybrid; metadata filter; reranker |
+| Generate | [src/generate.py](src/generate.py) | LLM, prompt |
+| Evaluate | [src/evaluate.py](src/evaluate.py) | metrics, judge |
+
+## Evaluation protocol
+
+- **hit@k**: the gold document and a gold page are among the top-k retrieved chunks.
+- **Answer accuracy**: numeric answers are normalized and compared within a relative tolerance; text answers are scored by an LLM judge against the reference answer.
+- **Faithfulness**: an LLM judge checks whether the answer is supported by the retrieved context.
+- **Splits**: the 150 questions are split once, with a fixed seed, into dev and test. All tuning happens on dev and all reported numbers come from test.
+- **Reproducibility**: each run stores its resolved config and git commit, and the same config with the same seed gives the same metrics.
+
+## Quickstart
+
+```bash
+uv venv && source .venv/bin/activate
+uv pip install -e ".[dev]"
+cp .env.example .env              # add API key
+
+python scripts/download_data.py    # dataset + referenced PDFs -> data/
+python -m src.evaluate --config configs/exp0_baseline.yaml
+```
+
+## Repository layout
+
+```
+configs/     one YAML per experiment (each changes one thing from the previous)
+data/        dataset + PDFs (gitignored)
+docs/        brief, experiment log, error analysis
+src/         pipeline: ingest, index, retrieve, generate, evaluate
+scripts/     data download, split creation
+results/     results.csv (committed) + per-run artifacts (gitignored)
+notebooks/   error analysis
+app/         minimal Streamlit demo (built last)
+tests/       unit tests for metrics and chunking
+```
