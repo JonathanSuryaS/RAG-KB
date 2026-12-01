@@ -13,8 +13,18 @@ and the error analysis. The UI comes last and stays minimal.
 - The filings are long (100+ pages) and table-heavy.
 
 ## Stack
-Plain Python with no LangChain/LlamaIndex. Every component is swappable and explicit.
-FAISS for the vector store, `rank_bm25` for sparse retrieval. Every run (config + metrics) is logged.
+_Changed 2026-12-01: originally "plain Python, no LangChain, FAISS". Switched to LangChain +
+Pinecone to build hands-on skills with a widely used production stack._
+
+- **Pipeline: LangChain.** Loaders, splitters, retrievers and the LLM call use LangChain
+  components. Which component is used is still chosen by config, one change per experiment.
+- **Vector store: Pinecone** (serverless) via `langchain-pinecone`. One index; one namespace
+  per ingest/embedding config so retrieval-only experiments reuse the same vectors.
+- **Sparse retrieval:** LangChain `BM25Retriever` (`rank_bm25`).
+- **LLM:** Claude via `langchain-anthropic`.
+- **Scoring stays custom.** The eval harness (hit@k, correctness, faithfulness) is our own code,
+  not a framework. RAGAS may be added later as a comparison.
+- Every run (config + metrics) is logged.
 
 ## Output contract
 Every answer returns the answer text, the source document, and the page number(s) used.

@@ -5,13 +5,22 @@ seed: 42
 split: test            # dev | test | all  (tune on dev, report on test)
 
 ingest:
-  parser: pymupdf      # pymupdf | pdfplumber_tables
+  corpus: referenced   # referenced (84 docs, ~12k pages) | all (368 docs, ~54k pages incl. distractors)
+  parser: pymupdf     # pymupdf | pdfplumber_tables
   chunker: fixed       # fixed | table_aware
   chunk_size: 512      # tokens
   chunk_overlap: 64
 
 index:
-  embedding_model: BAAI/bge-small-en-v1.5
+  embedding_model: BAAI/bge-small-en-v1.5   # 384-dim, runs locally
+  query_instruction: "Represent this sentence for searching relevant passages: "  # bge's recommended query prefix
+  vector_store: pinecone
+  pinecone_index: financebench-bge-small     # one index per embedding model
+  pinecone_cloud: aws
+  pinecone_region: us-east-1                 # free tier region
+  metric: dotproduct                         # = cosine on normalized vectors; required for Pinecone hybrid
+  dimension: 384                             # must match embedding_model
+  upsert_batch_size: 100                     # namespace = hash of ingest settings (automatic)
   bm25: false
 
 retrieve:

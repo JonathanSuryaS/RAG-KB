@@ -8,12 +8,14 @@ from dataclasses import dataclass, field
 
 @dataclass
 class Chunk:
-    chunk_id: str
+    chunk_id: str          # "<doc_name>:<page>:<n>", stable so re-uploads overwrite, never duplicate
     doc_name: str          # e.g. "3M_2018_10K"; matches FinanceBench doc_name
-    company: str
+    company: str           # filename key, e.g. "3M", "JOHNSON_JOHNSON"
     year: int | None
-    pages: list[int]       # pages this chunk spans; used for hit@k against the gold page
+    doc_type: str          # "10K" | "10Q" | "8K" | "EARNINGS" | "annualreport"
+    pages: list[int]       # 0-indexed pages this chunk spans; scored against the gold page
     text: str
+    in_benchmark: bool     # doc is referenced by a FinanceBench question
     kind: str = "text"     # "text" | "table"
 
 

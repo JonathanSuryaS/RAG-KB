@@ -3,8 +3,9 @@
 > Given long financial filings, can my system find the right page and give the right answer,
 > and which design choices measurably improve that?
 
-An **evaluation-driven** RAG system over 10-K/10-Q filings, written in plain Python (no
-LangChain/LlamaIndex) so that each component can be swapped and measured on its own.
+An **evaluation-driven** RAG system over 10-K/10-Q filings, built with **LangChain** and a
+**Pinecone** vector store. Each component is chosen by config, so it can be swapped and measured on
+its own. The scoring code is custom.
 Every answer returns **answer text + source document + cited page(s)**, which lets retrieval
 be scored separately from generation.
 
@@ -35,7 +36,7 @@ PDFs referenced by these questions are downloaded. Neither the dataset nor the P
 ## Pipeline
 
 ```
-PDF ──ingest──> chunks ──index──> dense (FAISS) / BM25 ──retrieve──> top-k ──generate──> answer + doc + pages
+PDF ──ingest──> chunks ──index──> dense (Pinecone) / BM25 ──retrieve──> top-k ──generate──> answer + doc + pages
                                                                           └──evaluate──> hit@k, accuracy, faithfulness
 ```
 

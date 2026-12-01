@@ -9,7 +9,12 @@ dependencies = [
     "pymupdf",         # PDF text extraction (baseline parser)
     "pdfplumber",      # table extraction (experiment 2)
     "sentence-transformers",
-    "faiss-cpu",
+    "langchain",
+    "langchain-community",    # PyMuPDFLoader, BM25Retriever, cross-encoder reranker
+    "langchain-text-splitters",
+    "langchain-huggingface",  # local embeddings
+    "langchain-pinecone",     # vector store
+    "langchain-anthropic",    # generation + judge
     "rank-bm25",
     "numpy",
     "pandas",
