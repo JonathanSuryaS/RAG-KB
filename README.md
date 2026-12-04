@@ -11,7 +11,7 @@ be scored separately from generation.
 
 ## Results
 
-Reported on the held-out **test** split. Tuning used the dev split only (see [Evaluation protocol](#evaluation-protocol)).
+Reported on **all 150** questions, of which 21 are practice ("debug") questions inspected while building (see [Evaluation protocol](#evaluation-protocol)).
 
 | Run | Change vs. previous | hit@1 | hit@3 | hit@5 | hit@10 | Answer acc. | Faithfulness |
 |---|---|---|---|---|---|---|---|
@@ -53,7 +53,7 @@ PDF ──ingest──> chunks ──index──> dense (Pinecone) / BM25 ──
 - **hit@k**: the gold document and a gold page are among the top-k retrieved chunks.
 - **Answer accuracy**: numeric answers are normalized and compared within a relative tolerance; text answers are scored by an LLM judge against the reference answer.
 - **Faithfulness**: an LLM judge checks whether the answer is supported by the retrieved context.
-- **Splits**: the 150 questions are split once, with a fixed seed, into dev and test. All tuning happens on dev and all reported numbers come from test.
+- **Question sets**: all 150 questions are reported. 21 are practice ("debug") questions that may be inspected while building: 20 drawn once with a fixed seed, plus one (3M FY2018 capex) moved over because it was inspected during the baseline. The other 129 ("heldout") are scored separately and not inspected individually before the final error analysis.
 - **Reproducibility**: each run stores its resolved config and git commit, and the same config with the same seed gives the same metrics.
 
 ## Quickstart

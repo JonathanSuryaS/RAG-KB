@@ -10,7 +10,7 @@ Metrics:
   - answer_acc / faithfulness: TODO (step 6, needs generation)
 
 Every metric is reported on three question sets (see data/splits.json):
-  all (150), heldout (130, never inspected while building), debug (20).
+  all (150), heldout (129, not inspected while building), debug (21).
 95% bootstrap CIs are written to the run's metrics.json.
 
 Writes results/runs/<run_id>/{config.yaml,predictions.jsonl,metrics.json} and appends one row per

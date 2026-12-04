@@ -2,7 +2,6 @@
 # Each later experiment copies this file and changes ONE field.
 name: exp0_baseline
 seed: 42
-split: test            # dev | test | all  (tune on dev, report on test)
 
 ingest:
   corpus: referenced   # referenced (84 docs, ~12k pages) | all (368 docs, ~54k pages incl. distractors)

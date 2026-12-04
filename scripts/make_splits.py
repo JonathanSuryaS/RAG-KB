@@ -2,9 +2,10 @@
 
 Protocol (see README "Evaluation protocol"):
   - All 150 questions are reported.
-  - 20 "debug" questions (stratified by question_type, seed 42) are the only ones we inspect
-    while building/tuning. Results are also reported on the other 130 ("heldout"), which were
-    never looked at individually before the final error analysis.
+  - "debug" questions are the only ones we inspect while building/tuning: 20 picked at random
+    (stratified by question_type, seed 42) plus those in INSPECTED.
+  - Results are also reported on the other 129 ("heldout"), which are not inspected
+    individually before the final error analysis.
 
 Usage:
     python scripts/make_splits.py
@@ -20,6 +21,8 @@ ROOT = Path(__file__).resolve().parents[1]
 OUT = ROOT / "data/splits.json"
 SEED = 42
 N_DEBUG = 20
+# Drawn as heldout, but inspected in detail during the baseline, so moved to debug (2026-12-03).
+INSPECTED = ["financebench_id_03029"]  # 3M FY2018 capex
 
 
 def main() -> int:
@@ -43,11 +46,13 @@ def main() -> int:
         ids = sorted(by_type[t])
         rng.shuffle(ids)
         debug += ids[: quotas[t]]
+    debug += [q for q in INSPECTED if q not in debug]
     debug_set = set(debug)
     heldout = [r["financebench_id"] for r in rows if r["financebench_id"] not in debug_set]
 
     json.dump(
-        {"seed": SEED, "debug": sorted(debug), "heldout": heldout, "debug_quota": quotas},
+        {"seed": SEED, "debug": sorted(debug), "heldout": heldout, "debug_quota": quotas,
+         "inspected": INSPECTED},
         open(OUT, "w"),
         indent=1,
     )
