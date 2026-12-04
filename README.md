@@ -15,11 +15,12 @@ Reported on **all 150** questions, of which 21 are practice ("debug") questions 
 
 | Run | Change vs. previous | hit@1 | hit@3 | hit@5 | hit@10 | Answer acc. | Faithfulness |
 |---|---|---|---|---|---|---|---|
-| exp0 | Baseline: fixed chunks, dense top-5 | – | – | – | – | – | – |
-| exp1 | + metadata filter (company/year) | – | – | – | – | – | – |
-| exp2 | + table-aware parsing/chunking | – | – | – | – | – | – |
+| exp0 | Baseline: fixed chunks, dense top-5 | 0.173 | 0.280 | 0.353 | 0.467 | – | – |
+| exp1 | + company/year filter | 0.213 | 0.367 | 0.433 | 0.553 | – | – |
+| exp2 | + table-aware chunking | 0.247 | 0.353 | 0.440 | 0.567 | – | – |
 | exp3 | + hybrid (BM25 + dense) | – | – | – | – | – | – |
 | exp4 | + reranker | – | – | – | – | – | – |
+| exp5 | + question rewriting | – | – | – | – | – | – |
 
 The full log of runs is in [results/results.csv](results/results.csv) and the notes for each experiment are in [docs/experiments.md](docs/experiments.md).
 
