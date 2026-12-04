@@ -7,6 +7,9 @@ Metrics:
   - hit@k (k in evaluate.hit_k): a top-k chunk is from the gold doc AND covers a gold page
   - doc_hit@k: a top-k chunk is from the gold doc (diagnostic: wrong doc vs wrong page)
   - mrr@K: reciprocal rank of the first page hit within top_k
+  - all_gold@5: EVERY gold page is in the top 5 (stricter than hit@5, which needs only one).
+    Matters for questions whose answer needs several pages (35 of 150). Also reported on just
+    those questions: multi_hit@5 (any gold page) vs multi_all_gold@5 (all gold pages).
   - answer_acc / faithfulness: TODO (step 6, needs generation)
 
 Every metric is reported on three question sets (see data/splits.json):
@@ -30,13 +33,13 @@ from tqdm import tqdm
 
 from .config import DATA, ROOT, load_config, namespace_for
 from .index import vector_store
-from .retrieve import retrieve
+from .retrieve import build_filter, retrieve
 from .schema import Question, Retrieved
 
 RESULTS = ROOT / "results"
 CSV_FIELDS = [
     "run_id", "timestamp", "config", "git_commit", "corpus", "split", "n_questions",
-    "hit@1", "hit@3", "hit@5", "hit@10", "doc_hit@5", "mrr@10",
+    "hit@1", "hit@3", "hit@5", "hit@10", "doc_hit@5", "mrr@10", "all_gold@5",
     "answer_acc", "faithfulness", "notes",
 ]
 
@@ -61,6 +64,18 @@ def first_hit_rank(retrieved: list[Retrieved], q: Question, need_page: bool = Tr
         if c.doc_name == q.doc_name and (not need_page or set(c.pages) & set(q.gold_pages)):
             return r.rank
     return None
+
+
+def all_gold_rank(retrieved: list[dict], doc_name: str, gold_pages: list[int]) -> int | None:
+    """Rank by which ALL gold pages have appeared (None if any gold page is not retrieved).
+    Works on saved predictions: `retrieved` items have rank, doc_name, pages."""
+    ranks = []
+    for page in gold_pages:
+        found = [r["rank"] for r in retrieved if r["doc_name"] == doc_name and page in r["pages"]]
+        if not found:
+            return None
+        ranks.append(min(found))
+    return max(ranks)
 
 
 def hit_at_k(retrieved: list[Retrieved], q: Question, k: int) -> bool:
@@ -91,6 +106,14 @@ def summarize(preds: list[dict], ks: list[int], top_k: int) -> dict:
     vals = [float(p["doc_rank"] is not None and p["doc_rank"] <= 5) for p in preds]
     m["doc_hit@5"] = sum(vals) / len(vals)
     m[f"mrr@{top_k}"] = sum(1 / p["page_rank"] for p in preds if p["page_rank"]) / len(preds)
+    full = lambda p: p["all_gold_rank"] is not None and p["all_gold_rank"] <= 5  # noqa: E731
+    m["all_gold@5"] = sum(map(full, preds)) / len(preds)
+    multi = [p for p in preds if len(p["gold_pages"]) > 1]
+    m["multi_n"] = len(multi)
+    if multi:
+        m["multi_hit@5"] = sum(p["page_rank"] is not None and p["page_rank"] <= 5
+                               for p in multi) / len(multi)
+        m["multi_all_gold@5"] = sum(map(full, multi)) / len(multi)
     m["n"] = len(preds)
     return m
 
@@ -119,14 +142,15 @@ def main() -> None:
     preds = []
     for q in tqdm(questions, desc="retrieve"):
         retrieved = retrieve(q, store, cfg)
+        saved = [{"rank": r.rank, "chunk_id": r.chunk.chunk_id, "score": r.score,
+                  "doc_name": r.chunk.doc_name, "pages": r.chunk.pages} for r in retrieved]
         preds.append({
             "qid": q.qid, "question_type": q.question_type, "doc_name": q.doc_name,
-            "gold_pages": q.gold_pages,
+            "gold_pages": q.gold_pages, "filter": build_filter(q, cfg),
             "page_rank": first_hit_rank(retrieved, q),
             "doc_rank": first_hit_rank(retrieved, q, need_page=False),
-            "retrieved": [{"rank": r.rank, "chunk_id": r.chunk.chunk_id, "score": r.score,
-                           "doc_name": r.chunk.doc_name, "pages": r.chunk.pages}
-                          for r in retrieved],
+            "all_gold_rank": all_gold_rank(saved, q.doc_name, q.gold_pages),
+            "retrieved": saved,
         })
     with open(run_dir / "predictions.jsonl", "w") as f:
         for p in preds:
@@ -159,17 +183,21 @@ def main() -> None:
                 "corpus": cfg["ingest"]["corpus"], "split": name, "n_questions": m["n"],
                 **{f"hit@{k}": round(m[f"hit@{k}"], 4) for k in ks},
                 "doc_hit@5": round(m["doc_hit@5"], 4), "mrr@10": round(m[f"mrr@{top_k}"], 4),
-                "answer_acc": "", "faithfulness": "", "notes": args.notes,
+                "all_gold@5": round(m["all_gold@5"], 4), "answer_acc": "", "faithfulness": "", "notes": args.notes,
             })
 
     print(f"\nRun {run_id}  (namespace {metrics['namespace']}, git {commit})")
-    hdr = "".join(f"{f'hit@{k}':>9}" for k in ks) + f"{'doc_hit@5':>11}{'mrr@10':>9}"
+    hdr = "".join(f"{f'hit@{k}':>9}" for k in ks) + f"{'doc_hit@5':>11}{'mrr@10':>9}{'all_gold@5':>12}"
     print(f"{'set':<22}{'n':>4}{hdr}")
     rows = list(subsets) + [f"type:{t}" for t in metrics["by_question_type"]]
     for name in rows:
         m = metrics[name] if name in metrics else metrics["by_question_type"][name[5:]]
         vals = "".join(f"{m[f'hit@{k}']:>9.3f}" for k in ks)
-        print(f"{name:<22}{m['n']:>4}{vals}{m['doc_hit@5']:>11.3f}{m[f'mrr@{top_k}']:>9.3f}")
+        print(f"{name:<22}{m['n']:>4}{vals}{m['doc_hit@5']:>11.3f}{m[f'mrr@{top_k}']:>9.3f}"
+              f"{m['all_gold@5']:>12.3f}")
+    a = metrics["all"]
+    print(f"\nQuestions needing several pages ({a['multi_n']}): any gold page in top 5 "
+          f"{a['multi_hit@5']:.3f}, ALL gold pages in top 5 {a['multi_all_gold@5']:.3f}")
     lo, hi = metrics["all"]["hit@5_ci95"]
     print(f"\nhit@5 (all) 95% CI: [{lo:.3f}, {hi:.3f}]")
 

@@ -24,7 +24,7 @@ def namespace_for(cfg: dict) -> str:
     metadata filter (`in_benchmark`), so both corpus sizes reuse the same vectors.
     """
     ing, idx = cfg["ingest"], cfg["index"]
-    key = {k: ing[k] for k in ("parser", "chunker", "chunk_size", "chunk_overlap")}
+    key = {k: v for k, v in ing.items() if k != "corpus"}  # every chunking setting
     key["embedding_model"] = idx["embedding_model"]
     digest = hashlib.sha1(json.dumps(key, sort_keys=True).encode()).hexdigest()[:8]
     return f"{ing['chunker']}-{ing['chunk_size']}-{ing['chunk_overlap']}-{digest}"

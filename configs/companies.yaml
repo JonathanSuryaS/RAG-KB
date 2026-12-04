@@ -1,0 +1,222 @@
+# Company name list for experiment 1 (company/year filter).
+#
+# One entry per company (41 companies across the 368 filings).
+#
+#   stored_as:  how the company is spelled in the PDF file names, and so in the Pinecone
+#               `company` label. The filter matches ALL of these spellings.
+#   names:      names a question might use. Matched as whole words, ignoring capitalization.
+#   exact_case: names that are also ordinary words or tickers ("Block", "Oracle", "JNJ").
+#               Matched as whole words, ONLY with this exact capitalization.
+#
+# Built from: the PDF file names, FinanceBench's `company` field, common short names and
+# stock tickers, and the practice questions ("JnJ"). Held-out questions were not read.
+# Checked 2026-12-04: every ticker appears on the company's own 10-K cover page; informal
+# names (Amex, J&J, JP Morgan, ...) do not, by nature. With this list, all 150 questions get
+# the right company or no company (3 questions name no company); none gets a wrong one.
+# Tickers that are also common words or abbreviations (Costco "COST", Boeing "BA",
+# Foot Locker "FL") are deliberately left out.
+
+3M:
+  stored_as: [3M]
+  names: [3M]
+  exact_case: [MMM]
+
+ACTIVISIONBLIZZARD:
+  stored_as: [ACTIVISIONBLIZZARD, ACTIVSIONBLIZZARD]   # second spelling: typo in one file name
+  names: [Activision Blizzard, Activision]
+  exact_case: [ATVI]
+
+ADOBE:
+  stored_as: [ADOBE]
+  names: [Adobe]
+  exact_case: [ADBE]
+
+AES:
+  stored_as: [AES]
+  names: [AES Corporation]
+  exact_case: [AES]
+
+AMAZON:
+  stored_as: [AMAZON]
+  names: [Amazon]
+  exact_case: [AMZN]
+
+AMCOR:
+  stored_as: [AMCOR]
+  names: [Amcor]
+  exact_case: [AMCR]
+
+AMD:
+  stored_as: [AMD]
+  names: [Advanced Micro Devices]
+  exact_case: [AMD]
+
+AMERICANEXPRESS:
+  stored_as: [AMERICANEXPRESS]
+  names: [American Express, Amex]
+  exact_case: [AXP]
+
+AMERICANWATERWORKS:
+  stored_as: [AMERICANWATERWORKS]
+  names: [American Water Works, American Water]
+  exact_case: [AWK]
+
+APPLE:
+  stored_as: [APPLE]
+  names: []
+  exact_case: [Apple, AAPL]
+
+BESTBUY:
+  stored_as: [BESTBUY]
+  names: [Best Buy]
+  exact_case: [BBY]
+
+BLOCK:
+  stored_as: [BLOCK]
+  names: ["Block, Inc.", "Square, Inc."]   # spelled as on the cover page
+  exact_case: [Block, SQ]
+
+BOEING:
+  stored_as: [BOEING]
+  names: [Boeing]
+  exact_case: []
+
+BOSTONPROPERTIES:
+  stored_as: [BOSTONPROPERTIES]
+  names: [Boston Properties]
+  exact_case: [BXP]
+
+COCACOLA:
+  stored_as: [COCACOLA]
+  names: [Coca-Cola, Coca Cola]
+  exact_case: [KO]
+
+CORNING:
+  stored_as: [CORNING]
+  names: [Corning]
+  exact_case: [GLW]
+
+COSTCO:
+  stored_as: [COSTCO]
+  names: [Costco]
+  exact_case: []
+
+CVSHEALTH:
+  stored_as: [CVSHEALTH]
+  names: [CVS Health, CVS]
+  exact_case: []
+
+EBAY:
+  stored_as: [EBAY]
+  names: [eBay]
+  exact_case: []
+
+FEDEX:
+  stored_as: [FEDEX]
+  names: [FedEx]
+  exact_case: [FDX]
+
+FOOTLOCKER:
+  stored_as: [FOOTLOCKER]
+  names: [Foot Locker, Footlocker]
+  exact_case: []
+
+GENERALMILLS:
+  stored_as: [GENERALMILLS]
+  names: [General Mills]
+  exact_case: [GIS]
+
+INTEL:
+  stored_as: [INTEL]
+  names: []
+  exact_case: [Intel, INTC]
+
+JOHNSON_JOHNSON:
+  stored_as: [JOHNSON_JOHNSON]
+  names: [Johnson & Johnson, Johnson and Johnson, J&J, JnJ]
+  exact_case: [JNJ]
+
+JPMORGAN:
+  stored_as: [JPMORGAN]
+  names: [JPMorgan, JP Morgan, J.P. Morgan]
+  exact_case: [JPM]
+
+KRAFTHEINZ:
+  stored_as: [KRAFTHEINZ]
+  names: [Kraft Heinz, Kraft-Heinz]
+  exact_case: [KHC]
+
+LOCKHEEDMARTIN:
+  stored_as: [LOCKHEEDMARTIN]
+  names: [Lockheed Martin, Lockheed]
+  exact_case: [LMT]
+
+MCDONALDS:
+  stored_as: [MCDONALDS]
+  names: [McDonald's, McDonalds, McDonald’s]
+  exact_case: [MCD]
+
+MGMRESORTS:
+  stored_as: [MGMRESORTS]
+  names: [MGM Resorts]
+  exact_case: [MGM]
+
+MICROSOFT:
+  stored_as: [MICROSOFT]
+  names: [Microsoft]
+  exact_case: [MSFT]
+
+NETFLIX:
+  stored_as: [NETFLIX]
+  names: [Netflix]
+  exact_case: [NFLX]
+
+NIKE:
+  stored_as: [NIKE]
+  names: [Nike]
+  exact_case: [NKE]
+
+ORACLE:
+  stored_as: [ORACLE]
+  names: []
+  exact_case: [Oracle, ORCL]
+
+PAYPAL:
+  stored_as: [PAYPAL]
+  names: [PayPal]
+  exact_case: [PYPL]
+
+PEPSICO:
+  stored_as: [PEPSICO]
+  names: [PepsiCo, Pepsi]
+  exact_case: [PEP]
+
+PFIZER:
+  stored_as: [PFIZER, Pfizer]   # one file name uses "Pfizer"
+  names: [Pfizer]
+  exact_case: [PFE]
+
+PG_E:
+  stored_as: [PG_E]
+  names: [PG&E, Pacific Gas and Electric, Pacific Gas & Electric]
+  exact_case: [PCG]
+
+SALESFORCE:
+  stored_as: [SALESFORCE]
+  names: [Salesforce]
+  exact_case: [CRM]
+
+ULTABEAUTY:
+  stored_as: [ULTABEAUTY]
+  names: [Ulta Beauty, Ulta]
+  exact_case: [ULTA]
+
+VERIZON:
+  stored_as: [VERIZON]
+  names: [Verizon]
+  exact_case: [VZ]
+
+WALMART:
+  stored_as: [WALMART]
+  names: [Walmart, Wal-Mart]
+  exact_case: [WMT]

@@ -1,7 +1,7 @@
 """Retrieval strategies (config `retrieve.*`), built from LangChain retrievers.
 
 - mode: dense | hybrid (BM25 + dense via `EnsembleRetriever`, or Pinecone sparse-dense; decided in exp3)
-- metadata_filter: none | company | company_year (experiment 1, TODO)
+- metadata_filter: none | company | company_year (experiment 1, see query_filter.py)
     The company/year comes from the question text, not from the gold label;
     using the gold doc_name would leak the answer.
 - reranker: none | cross-encoder model via `ContextualCompressionRetriever` + `CrossEncoderReranker`
@@ -14,6 +14,7 @@ The corpus (`ingest.corpus`) is also applied as a filter: `referenced` restricts
 from langchain_pinecone import PineconeVectorStore
 
 from .index import chunk_from_metadata
+from .query_filter import company_year_filter
 from .schema import Question, Retrieved
 
 
@@ -21,8 +22,12 @@ def build_filter(question: Question, cfg: dict) -> dict | None:
     clauses = []
     if cfg["ingest"]["corpus"] == "referenced":
         clauses.append({"in_benchmark": {"$eq": True}})
-    if cfg["retrieve"]["metadata_filter"] != "none":
-        raise NotImplementedError(cfg["retrieve"]["metadata_filter"])
+    mode = cfg["retrieve"]["metadata_filter"]
+    if mode in ("company", "company_year"):
+        # Uses the question text only (company and year named in it), never the answer key.
+        clauses += company_year_filter(question.question, use_year=(mode == "company_year"))
+    elif mode != "none":
+        raise NotImplementedError(mode)
     if not clauses:
         return None
     return clauses[0] if len(clauses) == 1 else {"$and": clauses}
