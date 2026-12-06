@@ -9,14 +9,17 @@
 
 ## Plan overview
 
-| # | Experiment | Problem it fixes | Main goal |
-|---|---|---|---|
-| 0 | Baseline | – | A reference score to compare against |
-| 1 | Company/year filter | Wrong filing | Search only the company and years the question asks about |
-| 2 | Table-aware chunking | Broken tables, mixed-topic chunks | Keep tables whole and labelled; one topic per chunk |
-| 3 | Hybrid search (BM25) | Exact words missed | Rank pages with the question's exact terms higher |
-| 4 | Reranker | Right page ranked too low | Move close calls (rank 6–10) into the top 5 |
-| 5 | Question rewriting | Wording mismatch | Turn ratio questions into the line items they need |
+| # | Experiment | Problem it fixes | Main goal | Status (hit@5) |
+|---|---|---|---|---|
+| 0 | Baseline | – | A reference score to compare against | ✅ 0.353 |
+| 1 | Company/year filter | Wrong filing | Search only the company and years the question asks about | ✅ 0.433, kept |
+| A | One chunk per page | Same page fills several top slots | Keep only the best chunk of each page | ✅ 0.460, kept |
+| 2 / 2b | Table-aware chunking | Broken tables, mixed-topic chunks | Keep tables whole and labelled; one topic per chunk | ✅ 0.440 / 0.447, no gain, not kept |
+| 3 | Hybrid search (BM25) | Exact words missed | Rank pages with the question's exact terms higher | Next |
+| 4 | Reranker | Right page ranked too low | Move close calls (rank 6–10) into the top 5 | Planned |
+| 5 | Question rewriting | Wording mismatch | Turn ratio questions into the line items they need | Planned |
+
+**Current best setup:** exp1 chunks (fixed 512) + company/year filter + one chunk per page: **hit@5 0.460**.
 
 Not fixed by search, handled by measurement instead:
 
@@ -44,7 +47,7 @@ Not fixed by search, handled by measurement instead:
   Answer accuracy: _pending_.
 - **Notes:** the right filing is usually found (81%), but not the right page. Weakest type: domain-relevant (hit@5 0.16). The 11 practice misses are explained in [error_analysis.md](error_analysis.md).
 
-## exp1: Company/year filter
+## exp1: Company/year filter ✅
 - **Problem:** wrong filing. Search returns other companies (J&J → CVS, Walmart) or the wrong year (AMD → 2015). Wrong-filing results appear in 8 of the 11 practice misses.
 - **Change:** read the company and year from the **question text** (never from the answer key), then only search filings that match.
 - **Rules learned from the error analysis:**
@@ -72,7 +75,7 @@ Not fixed by search, handled by measurement instead:
 - **Trade-off noticed:** allowing Y−1 lets Verizon's 2021 report back in for its FY2022 question (gold page still rank 8, unchanged).
 - **Run:** `results/runs/20261204-152552_exp1_company_year_referenced`
 
-## exp2: Table-aware chunking
+## exp2: Table-aware chunking ✅ (no gain)
 - **Problem:** tables are split so numbers lose their labels; some chunks mix many topics (Ulta inventories).
 - **Change:** keep each table in one chunk, labelled with its name (e.g. "Consolidated Balance Sheet"); split normal text into smaller chunks.
 - **Goal:** table pages match their questions better; single-topic chunks match more sharply.
@@ -91,7 +94,49 @@ Not fixed by search, handled by measurement instead:
   - By question type (hit@5): metrics-generated 0.70 → 0.66, novel-generated 0.36 → 0.42, domain-relevant 0.24 → 0.24.
   - Practice questions: Pfizer fixed (gold income statement 6 → rank 1); Corning broken (4 → 10); Adobe broken (3 → 6).
 - **Caveat:** this experiment changed two things together (tables kept whole AND smaller text chunks), so the gains and losses cannot yet be split between them.
+- **Why practice questions broke (inspected with `scripts/inspect_question.py`):**
+  - In both cases the gold page's table chunk reads correctly and its score barely moved (Corning 0.765 → 0.761, Adobe 0.751 → 0.755). They dropped because **competitors scored higher**, not because the gold chunk got worse.
+  - **The same page takes several slots.** Smaller chunks split a page into more pieces, and near-identical pieces rank together. Adobe: the 2016 report's page 64 holds ranks 2, 4 and 5. Corning: the 2020 report's page 92 holds ranks 1 and 7.
+  - **Dot leaders waste tokens.** Adobe's tables write rows as "Cash and cash equivalents........" with long runs of dots. The dots use up the 512-token limit, so the balance sheet was split into 11 parts with only a few rows each, and each part is mostly dots.
+  - **Neighbouring years still compete.** The Y−1 to Y+2 year window lets Adobe's 2016 and 2017 reports and Corning's 2020 and 2022 reports in, and their similar tables take the top slots.
+- **Possible follow-ups:** (1) keep only the best chunk per page when building the top 5 (no re-upload needed); (2) strip dot leaders from table rows (needs re-chunking and re-upload).
 - **Run:** `results/runs/20261204-182609_exp2_table_chunks_referenced`
+
+## Fix A: one chunk per page in the results ✅
+- **Problem:** several chunks of the same page can fill the top 5 (seen in exp2's broken practice questions: Adobe's 2016 report, page 64, held ranks 2, 4 and 5).
+- **Change:** fetch 30 candidates, keep only the best-scoring chunk of each page, then take the top 10. Setting: `retrieve.one_chunk_per_page: true`, `fetch_k: 30`. Search only; no re-upload.
+- **Tested on both chunk sets** (configs `exp1_one_per_page.yaml`, `exp2_one_per_page.yaml`):
+
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | exp1 filter | 0.213 | 0.367 | 0.433 | 0.553 | 0.314 | 0.347 |
+  | exp1 + one per page | 0.213 | 0.367 | **0.460** | 0.553 | 0.315 | **0.367** |
+  | exp2 tables | 0.247 | 0.353 | 0.440 | 0.567 | 0.334 | 0.367 |
+  | exp2 + one per page | 0.247 | **0.387** | **0.467** | **0.587** | **0.344** | **0.387** |
+
+  - On both chunk sets: **4 questions fixed, 0 broken** (sign test p = 0.12 each).
+  - It cannot break a hit by design: removing extra chunks of *other* pages can only move the gold page up. The gain is small but free, and it also gives the LLM more distinct pages to read.
+  - Bigger effect on exp2 (hit@3 0.353 → 0.387), as expected: smaller chunks create more same-page duplicates.
+  - **Decision:** keep it on for all later experiments.
+- **Runs:** `results/runs/20261204-212029_exp1_one_per_page_referenced`, `results/runs/20261204-212140_exp2_one_per_page_referenced`
+
+## exp2b: Table chunks only (clean retest) ✅ (no gain)
+- **Why:** exp2 changed two things at once (table chunks AND smaller text chunks) and had known flaws (dot leaders, over-long chunks, titles picking up the table above). exp2b fixes those and changes **only** the table handling.
+- **Change vs `exp1_one_per_page`:** tables get their own chunks (chunker version 2: dot leaders removed, titles stop at the table above and are capped at 100 tokens, over-long rows split, stricter column-years row). Text chunks stay at 512/64 like exp1. Fix A on in both. Config `configs/exp2b_tables_only.yaml`; namespace `table_aware-512-64-44013870`: 30,112 chunks (8,674 tables); 0 of 400 sampled table chunks exceed the model's limit. Adobe's balance sheet: 2 table chunks instead of 11.
+- **Result (84-filing corpus, all 150 questions):** ⚖️ **No improvement from table chunks.**
+
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | exp1 + one per page (no table chunks) | 0.213 | 0.367 | **0.460** | 0.553 | 0.315 | 0.367 |
+  | exp2 + one per page (tables + small text) | 0.247 | 0.387 | **0.467** | 0.587 | 0.344 | 0.387 |
+  | **exp2b tables only** | 0.227 | 0.367 | **0.447** | 0.547 | 0.315 | 0.373 |
+
+  - vs exp1 + one per page: **7 fixed, 9 broken** (sign test p = 0.80): no measurable effect.
+  - Surprise: single-figure (metrics-generated) questions, which tables should help most, broke most (5 broken, 1 fixed; hit@5 0.72 → 0.64). Practice examples: Corning 4 → 6, Amazon 3 → 7. Pfizer improved 6 → 1.
+  - All three setups are within noise of each other (differences of 1–3 questions).
+- **Conclusion:** with this embedding model (bge-small), keeping tables whole and labelled does not help search find the right page. A possible reason (not yet checked): the "label | value | value" rows embed differently from the plain text the model was trained on. Table chunks may still help **answers**, because the LLM reads clean rows, so they are worth re-testing once answer accuracy is measured.
+- **Decision:** use the **exp1 chunks (fixed 512) + filter + one chunk per page** as the base for exp3. It scores the same as the alternatives and is the simplest.
+- **Run:** `results/runs/20261205-175754_exp2b_tables_only_referenced`
 
 ## exp3: Hybrid search (BM25 + embeddings)
 - **Problem:** embedding search matches meaning but can miss exact words and terms.
