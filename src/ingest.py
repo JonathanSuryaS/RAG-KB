@@ -25,7 +25,7 @@ from transformers import AutoTokenizer
 
 from .config import CACHE, DATA, PDF_DIR, namespace_for
 from .schema import Chunk
-from .table_chunker import chunk_page
+from .table_chunker import CHUNKER_VERSION, chunk_page
 
 _NAME = re.compile(r"^(?P<company>.+?)_(?P<year>\d{4})(?:Q\d)?_(?P<type>[A-Za-z0-9]+)")
 _NO_YEAR = re.compile(r"^(?P<company>[A-Z0-9]+)_(?P<type>8K)_dated-(?P<year>\d{4})")  # MCDONALDS
@@ -69,6 +69,12 @@ def _splitter(model: str, size: int, overlap: int) -> RecursiveCharacterTextSpli
 def chunk_document_tables(doc_name: str, cfg: dict) -> list[Chunk]:
     """Experiment 2: table-aware chunks (see table_chunker.py)."""
     ing, model = cfg["ingest"], cfg["index"]["embedding_model"]
+    wanted = ing.get("chunker_version", 1)
+    if wanted != CHUNKER_VERSION:
+        raise ValueError(
+            f"Config asks for table chunker version {wanted}, but src/table_chunker.py is version "
+            f"{CHUNKER_VERSION}. Chunks made now would not match the config. Set "
+            f"ingest.chunker_version: {CHUNKER_VERSION} in a new config (new namespace).")
     splitter = _splitter(model, ing["chunk_size"], ing["chunk_overlap"])
     meta = doc_meta(doc_name)
     chunks = []

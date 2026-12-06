@@ -18,8 +18,8 @@
 
 3M:
   stored_as: [3M]
-  names: [3M]
-  exact_case: [MMM]
+  names: []
+  exact_case: [3M, MMM]   # exact case only: "3m" / "3 m" are amounts, not the company
 
 ACTIVISIONBLIZZARD:
   stored_as: [ACTIVISIONBLIZZARD, ACTIVSIONBLIZZARD]   # second spelling: typo in one file name

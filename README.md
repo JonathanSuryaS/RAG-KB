@@ -18,6 +18,8 @@ Reported on **all 150** questions, of which 21 are practice ("debug") questions 
 | exp0 | Baseline: fixed chunks, dense top-5 | 0.173 | 0.280 | 0.353 | 0.467 | – | – |
 | exp1 | + company/year filter | 0.213 | 0.367 | 0.433 | 0.553 | – | – |
 | exp2 | + table-aware chunking | 0.247 | 0.353 | 0.440 | 0.567 | – | – |
+| fix A | + one chunk per page (on exp1 chunks) | 0.213 | 0.367 | 0.460 | 0.553 | – | – |
+| exp2b | table chunks only (vs fix A row) | 0.227 | 0.367 | 0.447 | 0.547 | – | – |
 | exp3 | + hybrid (BM25 + dense) | – | – | – | – | – | – |
 | exp4 | + reranker | – | – | – | – | – | – |
 | exp5 | + question rewriting | – | – | – | – | – | – |
@@ -43,7 +45,7 @@ PDF ──ingest──> chunks ──index──> dense (Pinecone) / BM25 ──
 
 | Stage | File | Options to swap |
 |---|---|---|
-| Parse + chunk | [src/ingest.py](src/ingest.py) | `pymupdf` / `pdfplumber_tables`; `fixed` / `table_aware` |
+| Parse + chunk | [src/ingest.py](src/ingest.py) | `pymupdf` / `pymupdf_tables`; `fixed` / `table_aware` |
 | Index | [src/index.py](src/index.py) | embedding model; BM25 on/off |
 | Retrieve | [src/retrieve.py](src/retrieve.py) | dense / hybrid; metadata filter; reranker |
 | Generate | [src/generate.py](src/generate.py) | LLM, prompt |

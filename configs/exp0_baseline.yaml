@@ -5,7 +5,7 @@ seed: 42
 
 ingest:
   corpus: referenced   # referenced (84 docs, ~12k pages) | all (368 docs, ~54k pages incl. distractors)
-  parser: pymupdf     # pymupdf | pdfplumber_tables
+  parser: pymupdf     # pymupdf | pymupdf_tables
   chunker: fixed       # fixed | table_aware
   chunk_size: 512      # tokens
   chunk_overlap: 64

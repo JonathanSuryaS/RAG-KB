@@ -28,12 +28,18 @@ YEARS_AFTER = 2   # allow reports up to Y+2 (comparison columns in later reports
 
 # "FY2022", "FY 2022", "FY22", "fiscal 2022", "fiscal year 2022", "2022", "Q2 of FY2023"
 _FY_SHORT = re.compile(r"\bFY\s?'?(\d{2})\b", re.I)
-_YEAR = re.compile(r"(?<!\d)(19[89]\d|20[0-4]\d)(?!\d)")
+# A 4-digit number from 1980-2049 counts as a year, UNLESS it looks like an amount:
+#   - money or part of a bigger number: "$2010", "1,995", "2,045.5"
+#   - a percentage or a quantity: "2000%", "2000 stores", "2045 million"
+_UNITS = (r"%|\s*(?:percent|million|billion|thousand|shares|stores|employees|units|"
+          r"people|locations|customers|dollars|usd)\b")
+_YEAR = re.compile(r"(?<![\d$,.])(19[89]\d|20[0-4]\d)(?![\d,.]\d)(?!" + _UNITS + ")", re.I)
 
 
 def _word(name: str, ignore_case: bool) -> re.Pattern:
-    """Whole-word match: 'AMD' must not match inside 'AMDOCS'."""
-    return re.compile(r"(?<![A-Za-z0-9])" + re.escape(name) + r"(?![A-Za-z0-9])",
+    """Whole-word match: 'AMD' must not match inside 'AMDOCS', and a name is not matched
+    right after '$' (so '$3m' is an amount, not the company 3M)."""
+    return re.compile(r"(?<![A-Za-z0-9$])" + re.escape(name) + r"(?![A-Za-z0-9])",
                       re.I if ignore_case else 0)
 
 
