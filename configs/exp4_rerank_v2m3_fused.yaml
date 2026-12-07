@@ -1,0 +1,44 @@
+# Phase 1, try 2 (merged): exp4_rerank_v2m3 with reranker + meaning-search rankings merged (RRF).
+name: exp4_rerank_v2m3_fused
+seed: 42
+
+ingest:
+  corpus: referenced   # referenced (84 docs, ~12k pages) | all (368 docs, ~54k pages incl. distractors)
+  parser: pymupdf     # pymupdf | pymupdf_tables
+  chunker: fixed       # fixed | table_aware
+  chunk_size: 512      # tokens
+  chunk_overlap: 64
+
+index:
+  embedding_model: BAAI/bge-small-en-v1.5   # 384-dim, runs locally
+  query_instruction: "Represent this sentence for searching relevant passages: "  # bge's recommended query prefix
+  vector_store: pinecone
+  pinecone_index: financebench-bge-small     # one index per embedding model
+  pinecone_cloud: aws
+  pinecone_region: us-east-1                 # free tier region
+  metric: dotproduct                         # = cosine on normalized vectors; required for Pinecone hybrid
+  dimension: 384                             # must match embedding_model
+  upsert_batch_size: 100                     # namespace = hash of ingest settings (automatic)
+  bm25: false
+
+retrieve:
+  mode: dense          # dense | hybrid
+  top_k: 10            # retrieve 10 so hit@1/3/5/10 can all be scored; generator sees top 5
+  context_k: 5
+  metadata_filter: company_year   # none | company | company_year  (CHANGED from none)
+  reranker: BAAI/bge-reranker-v2-m3   # CHANGED: stronger cross-encoder
+  one_chunk_per_page: true   # NEW: keep only the best chunk of each page in the results
+  fetch_k: 30                # NEW: candidates fetched before removing extra chunks of a page
+  rerank_fusion: rrf                  # NEW: merge reranker + original ranking
+  rerank_fetch_k: 100                # NEW: candidates given to the reranker
+  clean_query: instructions          # NEW: text searched with, see src/query_clean.py
+
+generate:
+  model: claude-sonnet-5-5
+  temperature: 0.0
+  max_tokens: 512
+
+evaluate:
+  hit_k: [1, 3, 5, 10]
+  numeric_tolerance: 0.01   # relative tolerance for numeric exact match
+  judge_model: claude-sonnet-5-5

@@ -24,6 +24,7 @@ class Retrieved:
     chunk: Chunk
     score: float
     rank: int
+    detail: dict | None = None  # hybrid: this chunk's rank in each list, e.g. {"dense": 3, "keyword": 1}
 
 
 @dataclass

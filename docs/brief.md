@@ -21,7 +21,7 @@ Pinecone to build hands-on skills with a widely used production stack._
 - **Vector store: Pinecone** (serverless) via `langchain-pinecone`. One index; one namespace
   per ingest/embedding config so retrieval-only experiments reuse the same vectors.
 - **Sparse retrieval:** LangChain `BM25Retriever` (`rank_bm25`).
-- **LLM:** Claude via `langchain-anthropic`.
+- **LLM:** _changed 2026-12-07_: `deepseek-v4.1-flash-1017` (a reasoning model) via NibieRouter, an OpenAI-compatible gateway, using `langchain-openai` (`src/llm.py`). Originally planned: Claude via `langchain-anthropic`.
 - **Scoring stays custom.** The eval harness (hit@k, correctness, faithfulness) is our own code,
   not a framework. RAGAS may be added later as a comparison.
 - Every run (config + metrics) is logged.

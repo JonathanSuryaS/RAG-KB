@@ -165,3 +165,76 @@ These are only 11 questions, so treat these as hints, not proof.
 - **The search score is a bit too harsh.** 2 of the 11 misses had the answer in the top 5 on another page. Counting those, the practice-set hit@5 would be 12/21 instead of 10/21. Answer accuracy will measure this properly later.
 - **Some questions need more than one page.** Verizon needs two. Finding just one isn't enough to answer.
 - **Labels come from reading the first ~1,200 characters of each chunk**, plus a few text searches. Reading the full chunk could change a label.
+
+---
+
+# Miss analysis 2: current best setup (2026-12-07)
+
+**Setup:** `configs/exp4_rerank_fused.yaml`: company/year filter, question cleaning, 100 candidates
+re-scored by a reranker and merged with meaning-search ranking, one chunk per page.
+**hit@5 = 0.540** (81 of 150). Script: `python scripts/miss_analysis.py --config configs/exp4_rerank_fused.yaml`
+(output saved in `indexes/miss_analysis_exp4_rerank_fused.txt`).
+
+## a) Where the gold page ends up (all 150 questions)
+
+The search was rerun with a longer list (top 100 pages instead of 10). Held-out questions are counted, not read.
+
+| Where the gold page ended up | Questions | metrics-generated | domain-relevant | novel-generated |
+|---|---|---|---|---|
+| Rank 1–5 (hit) | **81** | 40 | 19 | 22 |
+| Rank 6–10 (just missed) | 13 | 5 | 3 | 5 |
+| Rank 11–100 (found, ranked low) | **44** | 5 | 20 | 19 |
+| Not in the top 100 | 12 | 0 | 8 | 4 |
+
+- **Single-figure questions (metrics-generated) are close to solved at page level:** 40 of 50 in the top 5, 45 in the top 10, none lost.
+- **The remaining problem is analyst-style and expert-written questions** (domain-relevant and novel-generated): 39 of the 44 "ranked low" and all 12 "not found".
+- **Wrong report:** in 7 questions, no top-5 chunk comes from the gold report.
+- **Multi-page questions:** 12 counted as hits are still missing at least one needed page.
+
+## b) Strict vs lenient hit@5
+
+The gold label marks one page, but the answer often appears on several. For the 30 questions whose
+answer contains a copied number ≥ 100 (e.g. "$1577.00"), we checked whether that number appears in a
+top-5 chunk from the same company.
+
+| Score | Questions | Rate |
+|---|---|---|
+| Strict hit@5 (gold page in top 5) | 81 | 0.540 |
+| Lenient hit@5 (gold page, or the answer number in a top-5 same-company chunk) | 86 | **0.573** |
+
+- **5 "misses" have the answer number in the top 5 anyway.** The true page recall is higher than 0.540.
+- This is a lower bound on the gap: only 30 of 150 questions can be checked this way. Calculated
+  answers (ratios, percentages) and text answers can't be checked by number. Answer accuracy will
+  measure it properly.
+
+## c) The 6 practice questions still missed
+
+Down from 11 misses at baseline (and 21 practice questions in total: 15 hits now).
+
+| Question | Gold rank (of 100) | What the top 5 contains | Main cause |
+|---|---|---|---|
+| 3M quick ratio, Q2 2023 | 54 | "Financial condition and liquidity" text, from this 10-Q **and** the near-identical paragraph in the 2022 10-K | Wording mismatch: the balance sheet never says "quick ratio" or "liquidity" |
+| AMCOR quick ratio, FY2023 vs FY2022 | 31 | Earnings release, company overview, 10-Q overview | Wording mismatch + other documents of the same company (earnings release, 10-Q) |
+| Boeing primary customers | 38 | All from the right report: Item 1 business overview (partly answers it: commercial airlines), balance sheet, MD&A, executive bios | Wording mismatch: the key fact is in risk factors as "40% of revenues … U.S. government contracts"; needs 3 gold pages |
+| J&J inventory turnover, FY2022 | 37 | J&J 8-K and earnings releases: statements of earnings and sales data | Calculation question: needs inventory (balance sheet) + cost of goods sold. Other J&J documents in the year window win |
+| Ulta: why inventories rose | 18 | Ulta's 10-K for the same period, incl. its balance sheet | Same company, same period, other document: the gold is the earnings release. The 10-K's page 40 also states "47 new stores" but did not reach the top 5 |
+| Verizon capital intensive | 19 | Narrative about capital investment, 2 chunks from the 2021 10-K | Calculation question (total assets ÷ revenue), needs 2 pages; wording mismatch |
+
+**What changed since the baseline analysis:** fixed along the way: Pfizer (merged reranker),
+3M capex (question cleaning), Adobe and AMD (filter + reranker), Ulta acquisitions (merged reranker).
+The ones left are the same kinds identified at the start, now without the easy cases.
+
+## What this says about next steps
+
+1. **Wording mismatch on calculation questions is the main remaining cause** (3M, AMCOR, J&J,
+   Verizon among practice misses; domain-relevant questions overall). Search finds text that *talks
+   about* liquidity or capital; the numbers are in statements that never use those words.
+   → **Rewrite the question into statement terms with the LLM** ("quick ratio" → "balance sheet: cash,
+   short-term investments, receivables, current liabilities").
+2. **Other documents of the same company crowd the top 5** (earnings releases, 8-Ks, 10-Qs, the
+   neighbouring year's 10-K). Possible cheap fix to test: prefer the document type the question implies
+   (a fiscal-year question → the 10-K; "Q2" → the 10-Q) as a ranking boost, not a hard filter, because
+   some gold pages are in earnings releases (Ulta).
+3. **Multi-page questions** (12 partly found) → sub-questions, each searched separately.
+4. **The gold label undercounts** (lenient 0.573 vs strict 0.540) → answer accuracy is the fair
+   end-to-end measure.

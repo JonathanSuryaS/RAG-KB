@@ -14,7 +14,8 @@ dependencies = [
     "langchain-text-splitters",
     "langchain-huggingface",  # local embeddings
     "langchain-pinecone",     # vector store
-    "langchain-anthropic",    # generation + judge
+    "langchain-anthropic",
+    "langchain-openai",       # generation + judge via an OpenAI-compatible gateway (NibieRouter)
     "rank-bm25",
     "numpy",
     "pandas",
