@@ -17,3 +17,39 @@ run_id,timestamp,config,git_commit,corpus,split,n_questions,hit@1,hit@3,hit@5,hi
 20261205-175754_exp2b_tables_only_referenced,2026-12-05 18:03:07,exp2b_tables_only.yaml,f9fcaca-dirty,referenced,all,150,0.2267,0.3667,0.4467,0.5467,0.94,0.3153,0.3733,,,"exp2b: table chunks only (v2), text 512/64, one chunk per page"
 20261205-175754_exp2b_tables_only_referenced,2026-12-05 18:03:07,exp2b_tables_only.yaml,f9fcaca-dirty,referenced,heldout,129,0.2171,0.3566,0.4419,0.5426,0.9302,0.308,0.3643,,,"exp2b: table chunks only (v2), text 512/64, one chunk per page"
 20261205-175754_exp2b_tables_only_referenced,2026-12-05 18:03:07,exp2b_tables_only.yaml,f9fcaca-dirty,referenced,debug,21,0.2857,0.4286,0.4762,0.5714,1.0,0.36,0.4286,,,"exp2b: table chunks only (v2), text 512/64, one chunk per page"
+20261206-135541_exp3_hybrid_referenced,2026-12-06 13:56:54,exp3_hybrid.yaml,7824b6c-dirty,referenced,all,150,0.1267,0.2133,0.2867,0.5067,0.9533,0.2091,0.2467,,,exp3_hybrid
+20261206-135541_exp3_hybrid_referenced,2026-12-06 13:56:54,exp3_hybrid.yaml,7824b6c-dirty,referenced,heldout,129,0.1163,0.2016,0.2791,0.4806,0.9535,0.1956,0.2326,,,exp3_hybrid
+20261206-135541_exp3_hybrid_referenced,2026-12-06 13:56:54,exp3_hybrid.yaml,7824b6c-dirty,referenced,debug,21,0.1905,0.2857,0.3333,0.6667,0.9524,0.2916,0.3333,,,exp3_hybrid
+20261206-135704_exp3_hybrid_fetch10_referenced,2026-12-06 13:58:18,exp3_hybrid_fetch10.yaml,7824b6c-dirty,referenced,all,150,0.16,0.3,0.3867,0.54,0.9733,0.2598,0.3133,,,exp3_hybrid_fetch10
+20261206-135704_exp3_hybrid_fetch10_referenced,2026-12-06 13:58:18,exp3_hybrid_fetch10.yaml,7824b6c-dirty,referenced,heldout,129,0.1473,0.2868,0.3643,0.5271,0.969,0.2467,0.2868,,,exp3_hybrid_fetch10
+20261206-135704_exp3_hybrid_fetch10_referenced,2026-12-06 13:58:18,exp3_hybrid_fetch10.yaml,7824b6c-dirty,referenced,debug,21,0.2381,0.381,0.5238,0.619,1.0,0.3406,0.4762,,,exp3_hybrid_fetch10
+20261206-213024_clean_instructions_referenced,2026-12-06 21:33:45,clean_instructions.yaml,7824b6c-dirty,referenced,all,150,0.2133,0.3867,0.5,0.5933,0.98,0.3304,0.4133,,,A2 clean_instructions
+20261206-213024_clean_instructions_referenced,2026-12-06 21:33:45,clean_instructions.yaml,7824b6c-dirty,referenced,heldout,129,0.2093,0.3643,0.4884,0.5814,0.9767,0.3207,0.3953,,,A2 clean_instructions
+20261206-213024_clean_instructions_referenced,2026-12-06 21:33:45,clean_instructions.yaml,7824b6c-dirty,referenced,debug,21,0.2381,0.5238,0.5714,0.6667,1.0,0.3905,0.5238,,,A2 clean_instructions
+20261206-213356_clean_instructions_company_referenced,2026-12-06 21:38:35,clean_instructions_company.yaml,7824b6c-dirty,referenced,all,150,0.0867,0.2467,0.28,0.4067,0.92,0.176,0.26,,,A2 clean_instructions_company
+20261206-213356_clean_instructions_company_referenced,2026-12-06 21:38:35,clean_instructions_company.yaml,7824b6c-dirty,referenced,heldout,129,0.0853,0.2326,0.2558,0.3798,0.9147,0.1676,0.2326,,,A2 clean_instructions_company
+20261206-213356_clean_instructions_company_referenced,2026-12-06 21:38:35,clean_instructions_company.yaml,7824b6c-dirty,referenced,debug,21,0.0952,0.3333,0.4286,0.5714,0.9524,0.2279,0.4286,,,A2 clean_instructions_company
+20261206-220151_a3_tables_mixed_referenced,2026-12-06 22:03:48,a3_tables_mixed.yaml,7824b6c-dirty,referenced,all,150,0.2467,0.42,0.4867,0.5733,0.9667,0.3451,0.4,,,a3_tables_mixed
+20261206-220151_a3_tables_mixed_referenced,2026-12-06 22:03:48,a3_tables_mixed.yaml,7824b6c-dirty,referenced,heldout,129,0.2326,0.3953,0.4729,0.5659,0.9612,0.3318,0.3876,,,a3_tables_mixed
+20261206-220151_a3_tables_mixed_referenced,2026-12-06 22:03:48,a3_tables_mixed.yaml,7824b6c-dirty,referenced,debug,21,0.3333,0.5714,0.5714,0.619,1.0,0.4266,0.4762,,,a3_tables_mixed
+20261206-220359_a3_tables_separate_referenced,2026-12-06 22:06:18,a3_tables_separate.yaml,7824b6c-dirty,referenced,all,150,0.2467,0.3933,0.4667,0.5867,0.9533,0.3385,0.3667,,,a3_tables_separate
+20261206-220359_a3_tables_separate_referenced,2026-12-06 22:06:18,a3_tables_separate.yaml,7824b6c-dirty,referenced,heldout,129,0.2326,0.3798,0.4496,0.5736,0.9457,0.3237,0.3488,,,a3_tables_separate
+20261206-220359_a3_tables_separate_referenced,2026-12-06 22:06:18,a3_tables_separate.yaml,7824b6c-dirty,referenced,debug,21,0.3333,0.4762,0.5714,0.6667,1.0,0.4298,0.4762,,,a3_tables_separate
+20261206-220629_exp4_rerank_referenced,2026-12-06 22:35:18,exp4_rerank.yaml,7824b6c-dirty,referenced,all,150,0.16,0.34,0.4133,0.5733,0.96,0.2737,0.3467,,,exp4_rerank
+20261206-220629_exp4_rerank_referenced,2026-12-06 22:35:18,exp4_rerank.yaml,7824b6c-dirty,referenced,heldout,129,0.155,0.3256,0.3953,0.5426,0.9612,0.2622,0.3256,,,exp4_rerank
+20261206-220629_exp4_rerank_referenced,2026-12-06 22:35:18,exp4_rerank.yaml,7824b6c-dirty,referenced,debug,21,0.1905,0.4286,0.5238,0.7619,0.9524,0.344,0.4762,,,exp4_rerank
+20261206-231838_exp4_rerank_referenced,2026-12-06 23:45:34,exp4_rerank.yaml,7824b6c-dirty,referenced,all,150,0.16,0.34,0.4133,0.5733,0.96,0.2737,0.3467,,,phase1 exp4_rerank
+20261206-231838_exp4_rerank_referenced,2026-12-06 23:45:34,exp4_rerank.yaml,7824b6c-dirty,referenced,heldout,129,0.155,0.3256,0.3953,0.5426,0.9612,0.2622,0.3256,,,phase1 exp4_rerank
+20261206-231838_exp4_rerank_referenced,2026-12-06 23:45:34,exp4_rerank.yaml,7824b6c-dirty,referenced,debug,21,0.1905,0.4286,0.5238,0.7619,0.9524,0.344,0.4762,,,phase1 exp4_rerank
+20261207-001415_hybrid_clean_referenced,2026-12-07 00:15:48,hybrid_clean.yaml,7824b6c-dirty,referenced,all,150,0.1333,0.22,0.3067,0.5267,0.9467,0.2179,0.26,,,phase1 hybrid_clean
+20261207-001415_hybrid_clean_referenced,2026-12-07 00:15:48,hybrid_clean.yaml,7824b6c-dirty,referenced,heldout,129,0.1163,0.2016,0.2946,0.4961,0.9457,0.1989,0.2403,,,phase1 hybrid_clean
+20261207-001415_hybrid_clean_referenced,2026-12-07 00:15:48,hybrid_clean.yaml,7824b6c-dirty,referenced,debug,21,0.2381,0.3333,0.381,0.7143,0.9524,0.3346,0.381,,,phase1 hybrid_clean
+20261207-001735_exp4_rerank_fused_referenced,2026-12-07 00:19:27,exp4_rerank_fused.yaml,7824b6c-dirty,referenced,all,150,0.24,0.4533,0.54,0.6267,0.9533,0.3642,0.46,,,phase1 exp4_rerank_fused
+20261207-001735_exp4_rerank_fused_referenced,2026-12-07 00:19:27,exp4_rerank_fused.yaml,7824b6c-dirty,referenced,heldout,129,0.2481,0.4264,0.5116,0.6124,0.9612,0.3593,0.4264,,,phase1 exp4_rerank_fused
+20261207-001735_exp4_rerank_fused_referenced,2026-12-07 00:19:27,exp4_rerank_fused.yaml,7824b6c-dirty,referenced,debug,21,0.1905,0.619,0.7143,0.7143,0.9048,0.3944,0.6667,,,phase1 exp4_rerank_fused
+20261207-001937_hybrid_clean_rerank_referenced,2026-12-07 00:31:27,hybrid_clean_rerank.yaml,7824b6c-dirty,referenced,all,150,0.1667,0.34,0.4,0.5867,0.98,0.2793,0.34,,,phase1 hybrid_clean_rerank
+20261207-001937_hybrid_clean_rerank_referenced,2026-12-07 00:31:27,hybrid_clean_rerank.yaml,7824b6c-dirty,referenced,heldout,129,0.1628,0.3256,0.3798,0.5659,0.9845,0.2673,0.3178,,,phase1 hybrid_clean_rerank
+20261207-001937_hybrid_clean_rerank_referenced,2026-12-07 00:31:27,hybrid_clean_rerank.yaml,7824b6c-dirty,referenced,debug,21,0.1905,0.4286,0.5238,0.7143,0.9524,0.3528,0.4762,,,phase1 hybrid_clean_rerank
+20261207-003148_hybrid_clean_rerank_fused_referenced,2026-12-07 00:33:38,hybrid_clean_rerank_fused.yaml,7824b6c-dirty,referenced,all,150,0.1533,0.3133,0.42,0.6067,0.98,0.2711,0.3467,,,phase1 hybrid_clean_rerank_fused
+20261207-003148_hybrid_clean_rerank_fused_referenced,2026-12-07 00:33:38,hybrid_clean_rerank_fused.yaml,7824b6c-dirty,referenced,heldout,129,0.155,0.2868,0.3953,0.5814,0.9767,0.2602,0.3178,,,phase1 hybrid_clean_rerank_fused
+20261207-003148_hybrid_clean_rerank_fused_referenced,2026-12-07 00:33:38,hybrid_clean_rerank_fused.yaml,7824b6c-dirty,referenced,debug,21,0.1429,0.4762,0.5714,0.7619,1.0,0.3378,0.5238,,,phase1 hybrid_clean_rerank_fused

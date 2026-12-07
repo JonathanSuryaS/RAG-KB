@@ -33,6 +33,7 @@ from tqdm import tqdm
 
 from .config import DATA, ROOT, load_config, namespace_for
 from .index import vector_store
+from .query_clean import clean_query
 from .retrieve import build_filter, retrieve
 from .schema import Question, Retrieved
 
@@ -143,10 +144,12 @@ def main() -> None:
     for q in tqdm(questions, desc="retrieve"):
         retrieved = retrieve(q, store, cfg)
         saved = [{"rank": r.rank, "chunk_id": r.chunk.chunk_id, "score": r.score,
-                  "doc_name": r.chunk.doc_name, "pages": r.chunk.pages} for r in retrieved]
+                  "doc_name": r.chunk.doc_name, "pages": r.chunk.pages,
+                  **({"detail": r.detail} if r.detail else {})} for r in retrieved]
         preds.append({
             "qid": q.qid, "question_type": q.question_type, "doc_name": q.doc_name,
             "gold_pages": q.gold_pages, "filter": build_filter(q, cfg),
+            "query": clean_query(q.question, cfg["retrieve"].get("clean_query", "none")),
             "page_rank": first_hit_rank(retrieved, q),
             "doc_rank": first_hit_rank(retrieved, q, need_page=False),
             "all_gold_rank": all_gold_rank(saved, q.doc_name, q.gold_pages),

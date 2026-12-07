@@ -1,0 +1,45 @@
+# Experiment 3: hybrid search. Same as exp1_one_per_page (the current best setup) except
+# retrieve.mode: meaning search + keyword search (BM25), merged with Reciprocal Rank Fusion.
+# Each later experiment copies this file and changes ONE field.
+name: exp3_hybrid
+seed: 42
+
+ingest:
+  corpus: referenced   # referenced (84 docs, ~12k pages) | all (368 docs, ~54k pages incl. distractors)
+  parser: pymupdf     # pymupdf | pymupdf_tables
+  chunker: fixed       # fixed | table_aware
+  chunk_size: 512      # tokens
+  chunk_overlap: 64
+
+index:
+  embedding_model: BAAI/bge-small-en-v1.5   # 384-dim, runs locally
+  query_instruction: "Represent this sentence for searching relevant passages: "  # bge's recommended query prefix
+  vector_store: pinecone
+  pinecone_index: financebench-bge-small     # one index per embedding model
+  pinecone_cloud: aws
+  pinecone_region: us-east-1                 # free tier region
+  metric: dotproduct                         # = cosine on normalized vectors; required for Pinecone hybrid
+  dimension: 384                             # must match embedding_model
+  upsert_batch_size: 100                     # namespace = hash of ingest settings (automatic)
+  bm25: false
+
+retrieve:
+  mode: hybrid         # CHANGED (was dense): meaning + keyword search, see src/retrieve.py
+  top_k: 10            # retrieve 10 so hit@1/3/5/10 can all be scored; generator sees top 5
+  context_k: 5
+  metadata_filter: company_year   # none | company | company_year  (CHANGED from none)
+  reranker: none       # none | <cross-encoder model name>
+  one_chunk_per_page: true   # NEW: keep only the best chunk of each page in the results
+  fetch_k: 30                # NEW: candidates fetched before removing extra chunks of a page
+  hybrid_fetch_k: 30         # NEW: candidates taken from EACH search before merging
+  rrf_k: 60                  # NEW: RRF constant; 60 is the common default (not tuned)
+
+generate:
+  model: claude-sonnet-5-5
+  temperature: 0.0
+  max_tokens: 512
+
+evaluate:
+  hit_k: [1, 3, 5, 10]
+  numeric_tolerance: 0.01   # relative tolerance for numeric exact match
+  judge_model: claude-sonnet-5-5

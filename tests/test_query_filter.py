@@ -37,3 +37,29 @@ def test_year_range_allows_one_year_before_and_two_after():
     assert year_range([2019]) == (2018, 2021)
     assert year_range([2017, 2019]) == (2016, 2021)
     assert year_range([]) is None
+
+
+# ---- question cleaning (src/query_clean.py) ----
+from src.query_clean import clean_query  # noqa: E402
+
+CLEAN_CASES = [
+    ("What is the FY2018 capital expenditure amount (in USD millions) for 3M? Give a response to "
+     "the question by relying on the details shown in the cash flow statement.",
+     "What is the FY2018 capital expenditure amount for 3M? cash flow statement"),
+    ("Using only the information within the balance sheet, how much total assets did Costco have "
+     "at the end of FY2021? Answer in USD millions.",
+     "how much total assets did Costco have at the end of FY2021? balance sheet"),
+    ("Who are the primary customers of Boeing as of FY2022?",
+     "Who are the primary customers of Boeing as of FY2022?"),
+]
+
+
+@pytest.mark.parametrize("question,expected", CLEAN_CASES)
+def test_clean_query_removes_instructions_keeps_statement(question, expected):
+    assert clean_query(question, "instructions") == expected
+
+
+def test_clean_query_none_and_company():
+    q = "Who are the primary customers of Boeing as of FY2022?"
+    assert clean_query(q, "none") == q
+    assert "Boeing" not in clean_query(q, "instructions_company")

@@ -15,11 +15,13 @@
 | 1 | Company/year filter | Wrong filing | Search only the company and years the question asks about | ✅ 0.433, kept |
 | A | One chunk per page | Same page fills several top slots | Keep only the best chunk of each page | ✅ 0.460, kept |
 | 2 / 2b | Table-aware chunking | Broken tables, mixed-topic chunks | Keep tables whole and labelled; one topic per chunk | ✅ 0.440 / 0.447, no gain, not kept |
-| 3 | Hybrid search (BM25) | Exact words missed | Rank pages with the question's exact terms higher | Next |
-| 4 | Reranker | Right page ranked too low | Move close calls (rank 6–10) into the top 5 | Planned |
+| 3 | Hybrid search (BM25) | Exact words missed | Rank pages with the question's exact terms higher | ❌ 0.287 (variant 0.387), worse, not kept |
+| A2 | Clean the question | Instruction text pulls search to wrong pages | Search with the real question only | ✅ 0.500, kept (company removal: 0.280, not kept) |
+| A3 | Tables and text searched separately | Tables lose to text in one ranking | Guarantee tables some slots | ❌ 0.467, no gain, not kept |
+| 4 | Reranker | Right page ranked too low | Move close calls (rank 6–10) into the top 5 | ❌ alone 0.413; ✅ **merged with meaning search 0.540, kept** |
 | 5 | Question rewriting | Wording mismatch | Turn ratio questions into the line items they need | Planned |
 
-**Current best setup:** exp1 chunks (fixed 512) + company/year filter + one chunk per page: **hit@5 0.460**.
+**Current best setup:** exp1 chunks (fixed 512) + company/year filter + question cleaning (instructions removed) + 100 candidates re-scored by a reranker, merged with meaning-search ranking + one chunk per page: **hit@5 0.540** (`configs/exp4_rerank_fused.yaml`).
 
 Not fixed by search, handled by measurement instead:
 
@@ -138,19 +140,104 @@ Not fixed by search, handled by measurement instead:
 - **Decision:** use the **exp1 chunks (fixed 512) + filter + one chunk per page** as the base for exp3. It scores the same as the alternatives and is the simplest.
 - **Run:** `results/runs/20261205-175754_exp2b_tables_only_referenced`
 
-## exp3: Hybrid search (BM25 + embeddings)
+## exp3: Hybrid search (BM25 + embeddings) ❌ (made search worse)
 - **Problem:** embedding search matches meaning but can miss exact words and terms.
-- **Change:** also run a keyword search (BM25) and merge the two result lists.
-- **Goal:** pages with the question's exact terms rank higher (e.g. "merchandise inventories").
-- **How we know it worked:** hit@5 goes up; check which questions were fixed by exact-word matches.
-- **Result:** _pending_
+- **Change vs `exp1_one_per_page`:** `retrieve.mode: hybrid`. For each question, meaning search (Pinecone) and keyword search (BM25, `src/keyword_search.py`) each return their top 30, filtered by the same company/year filter. The two lists are merged with Reciprocal Rank Fusion (each chunk scores the sum of 1/(60 + its rank) in each list), then one chunk per page, top 10. Config `configs/exp3_hybrid.yaml`. Settings (30 per list, constant 60) were fixed before running.
+- **Design notes:**
+  - LangChain's `EnsembleRetriever` does the same merge, but its BM25 side cannot apply our per-question company/year filter without rebuilding the index for every question, so the merge is written out in `src/retrieve.py`.
+  - BM25 is built over the reports the filter allows, not all 84. Over all 84, the company name ("Ulta", "Beauty") counted as a rare, strong word and dominated, although the filter already limits the search to that company (found while testing on the Ulta inventories practice question).
+- **Result (84-filing corpus, all 150 questions):** ❌ **Significantly worse.**
 
-## exp4: Reranker
-- **Problem:** the right page is close (rank 6–10) but loses narrowly (Pfizer: rank 6).
-- **Change:** fetch more candidates (e.g. 30), then a second model reads the question with each candidate and reorders them.
-- **Goal:** close calls move into the top 5.
-- **How we know it worked:** hit@5 moves closer to hit@10; MRR goes up.
-- **Result:** _pending_
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | exp1 + one per page (meaning search only) | 0.213 | 0.367 | **0.460** | 0.553 | 0.315 | 0.367 |
+  | **exp3 hybrid, 30 per list** | 0.127 | 0.213 | **0.287** | 0.507 | 0.209 | 0.247 |
+  | exp3 variant, 10 per list (sensitivity check) | 0.160 | 0.300 | **0.387** | 0.540 | 0.260 | 0.313 |
+
+  - exp3: **10 fixed, 36 broken** (sign test p = 0.0002). Variant: 7 fixed, 18 broken (p = 0.04). Both are clearly worse, not chance.
+  - The variant was tried after seeing that the merge favours chunks that are mediocre in *both* lists over chunks that are best in *one*. It is reported as a sensitivity check, not as a tuned result; both were scored on the same 150 questions.
+  - Damage is concentrated in single-figure (metrics-generated) questions: hit@5 0.72 → 0.22 (26 of the 36 broken questions).
+- **Why:** keyword search alone finds the gold page in its top 5 for only **1 of 50** single-figure questions (domain-relevant 11/50, novel-generated 17/50).
+  - These questions are templated with instruction text, e.g. "Give a response to the question by relying on the details shown in the cash flow statement" or "Answer in units of percents and round to one decimal place". Words like *response, details, relying, amount, statement* match narrative text, not tables.
+  - The gold pages are financial statements: mostly numbers, few words, and line items worded differently from the question ("Purchases of property, plant and equipment" vs "capital expenditure").
+  - So for 3M's capex question, keyword search's top 5 are all narrative pages sharing words like "details", "response", "amount"; the cash flow statement is not among them. Merging these lists pushes good meaning-search results out of the top 5.
+- **Lesson:** the single-question demo (Ulta inventories) suggested a big gain; across 150 questions the effect is the opposite. One hand-picked example is not evidence.
+- **Decision:** do not keep hybrid search. Possible follow-ups if revisited: strip the instruction text from questions before keyword search, give meaning search more weight in the merge, or use keyword search only for question types where it works (novel-generated). Each would need its own test.
+- **Runs:** `results/runs/20261206-135541_exp3_hybrid_referenced`, `results/runs/20261206-135704_exp3_hybrid_fetch10_referenced`
+
+## Clean the question before searching (article idea A2) ✅ (instructions only)
+- **Source:** idea from H. Kamath, "Building Agentic Retrieval for Financial Analysis" (kamathhrishi.substack.com, Jan 2026): rephrase sub-questions without the company name before searching. Experiment 3 also showed instruction text pulling keyword search to the wrong pages.
+- **Change vs `exp1_one_per_page`:** `retrieve.clean_query`, the text that is searched (the company/year filter still reads the original question). Code `src/query_clean.py`; rules written from the 21 practice questions only. Two versions, both planned before running:
+  - `instructions`: remove answer-format text ("Answer in units of percents and round to one decimal place", "If the quick ratio is not relevant ... explain why", "You are an investment banker ..."), but keep statement names mentioned in it ("cash flow statement") and definitions. Changes 66 of 150 questions; total question words 4,051 → 3,139.
+  - `instructions_company`: also remove the company's names (the article's version). Changes 147 of 150.
+- **Result (84-filing corpus, all 150 questions):**
+
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | exp1 + one per page (original question) | 0.213 | 0.367 | 0.460 | 0.553 | 0.315 | 0.367 |
+  | **instructions removed** | 0.213 | **0.387** | **0.500** | **0.593** | **0.330** | **0.413** |
+  | instructions + company removed | 0.087 | 0.247 | 0.280 | 0.407 | 0.176 | 0.260 |
+
+  - **Instructions removed: 8 fixed, 2 broken** (sign test p = 0.11). Consistent gain, though too few questions to rule out chance. Domain-relevant hit@5 0.26 → 0.36. Practice: 3M capex now found at rank 2 (was outside the top 10).
+  - **Company also removed: 15 fixed, 42 broken** (p = 0.0005): clearly worse, mostly single-figure questions (30 broken).
+- **Why removing the company name hurt:** financial statements start with the company's name in their heading, e.g. "COSTCO WHOLESALE CORPORATION CONSOLIDATED BALANCE SHEETS"; notes and narrative chunks mostly don't. With the name in the question, meaning search matches those statement headings. Without it, Costco's balance sheet fell from rank 1 to rank 5, below notes pages. The article's advice probably fits its setup (tables searched separately), not ours.
+- **Decision:** keep `clean_query: instructions`. **New best: hit@5 0.500.** Drop company-name removal.
+- **Runs:** `results/runs/20261206-213024_clean_instructions_referenced`, `results/runs/20261206-213356_clean_instructions_company_referenced`
+
+## A3: Search tables and text separately (article idea) ❌ (no gain)
+- **Source:** H. Kamath's article ("separating text and table retrieval").
+- **Change:** uses the exp2b chunks (each chunk labelled table or text in Pinecone) with question cleaning. Two searches per question, tables only and text only, then alternated (table, text, table, ...), starting with the list whose best match scores higher. Config `configs/a3_tables_separate.yaml`. Comparison point with the same chunks in one mixed ranking: `configs/a3_tables_mixed.yaml`.
+- **Result (all 150 questions):**
+
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | current best: fixed chunks + cleaning (`clean_instructions`) | 0.213 | 0.387 | **0.500** | 0.593 | 0.330 | 0.413 |
+  | table chunks + cleaning, one mixed ranking | 0.247 | 0.420 | 0.487 | 0.573 | 0.345 | 0.400 |
+  | **table chunks + cleaning, searched separately (A3)** | 0.247 | 0.393 | 0.467 | 0.587 | 0.339 | 0.367 |
+
+  - Separate vs mixed: 4 fixed, 7 broken (p = 0.55). Mixed table chunks vs current best: 7 fixed, 9 broken (p = 0.80). No gain either way.
+- **Why (likely):** blind alternation gives tables fixed slots (2 and 4) even when text matches better, pushing out right text pages. The article had an LLM decide whether a question needs a table or text; alternation is a cruder version.
+- **Conclusion:** table chunks have now been tried three ways (exp2, exp2b, A3) without improving retrieval. Tables may still be reached better by name (idea A4) or by an LLM choosing them.
+
+## exp4: Reranker ❌ (worse overall, but fixes a different set of questions)
+- **Problem:** the right page is found but ranked too low (rank 6–10, or further down).
+- **Change vs `clean_instructions` (current best):** fetch 100 candidates; a cross-encoder (`BAAI/bge-reranker-base`, run locally; it reads the question and each chunk together and scores the fit) re-scores all 100; then one chunk per page, top 10. Model chosen before running as a common default, not tuned. Config `configs/exp4_rerank.yaml`. ~11 s per question on an M1 (Apple GPU).
+- **Result (all 150 questions):**
+
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | current best (`clean_instructions`) | 0.213 | 0.387 | **0.500** | 0.593 | 0.330 | 0.413 |
+  | **+ reranker** | 0.160 | 0.340 | **0.413** | 0.573 | 0.274 | 0.347 |
+
+  - **19 fixed, 32 broken** (sign test p = 0.09): worse overall, though not far enough to rule out chance completely.
+  - By type (hit@5): domain-relevant 0.36 → 0.18 (14 broken), metrics-generated 0.74 → 0.60, novel-generated 0.40 → 0.46 (9 fixed, 6 broken).
+  - It does find pages meaning search buried: in the 19 fixed questions, the gold chunk sat at positions 6–79 of the 100 candidates before reranking. Practice: Ulta inventories (not in top 10 → 1), Pfizer (6 → 1), AMD (→ 3), Ulta acquisitions (→ 5).
+  - But it broke table-answer questions: 3M capex (2 → 9), Adobe (3 → 8), Amazon (3 → 7).
+- **Why (supported, not proven):** the gold pages it broke are more number-heavy (median 30% of words are numbers) than the ones it fixed (median 17%). `bge-reranker-base` was trained on ordinary text passages and seems to undervalue table-like pages full of numbers, which hold most single-figure and ratio answers.
+- **Decision:** do not keep the reranker as is. Ideas if revisited (each its own test): combine the reranker score with the meaning-search score instead of replacing it; rerank only the top ~30; try a larger or finance-trained reranker; or rerank only text chunks.
+- **Runs:** `results/runs/20261206-220629_exp4_rerank_referenced`, and the A3 runs with names `a3_tables_mixed` / `a3_tables_separate`.
+
+## Phase 1: making the reranker work ✅ (merged reranker kept)
+- **Why:** the plain reranker (exp4) fixed 19 questions but broke 32, mostly number-heavy table pages. Phase 1 tried three ways to keep its gains without its losses. All settings were fixed before running; every run is reported.
+- **Code:** reranker scores are now cached per model in `indexes/rerank_scores/` (rerunning 150 questions: 27 s → under 1 s per 2 questions), and `retrieve.rerank_fusion: rrf` merges the reranker's ranking with the original ranking (each contributes 1/(60 + rank)) instead of replacing it.
+- **Results (all 150 questions):**
+
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | current best before Phase 1 (`clean_instructions`) | 0.213 | 0.387 | 0.500 | 0.593 | 0.330 | 0.413 |
+  | reranker alone (exp4 rerun: same result as before) | 0.160 | 0.340 | 0.413 | 0.573 | 0.274 | 0.347 |
+  | **try 1: reranker merged with meaning search** | **0.240** | **0.453** | **0.540** | **0.627** | **0.364** | **0.460** |
+  | hybrid + cleaned question, no reranker | 0.133 | 0.220 | 0.307 | 0.527 | 0.218 | 0.260 |
+  | try 3: hybrid (50 + 50) → reranker (the article's setup) | 0.167 | 0.340 | 0.400 | 0.587 | 0.279 | 0.340 |
+  | try 3, merged | 0.153 | 0.313 | 0.420 | 0.607 | 0.271 | 0.347 |
+
+  - **Try 1 vs current best: 14 fixed, 8 broken** (sign test p = 0.29). Not statistically conclusive on its own, but **every** score improves (hit@1, hit@3, hit@5, hit@10, MRR, all_gold@5) and all three question types improve (metrics-generated 37 → 40, domain-relevant 18 → 19, novel-generated 20 → 22 of 50). No practice question got worse; practice gains: Pfizer 6 → 2, AMD not in top 10 → 5, Ulta acquisitions not in top 10 → 4.
+  - **Why merging works:** the reranker lifts text pages that meaning search buried (AMD's gold page was 19th before reranking, 3rd by the reranker), while meaning search's ranking keeps table pages the reranker undervalues from falling out of the top 5.
+  - **Hybrid + cleaned question (0.307)** is barely better than exp3 (0.287): instruction text was not the main reason hybrid failed. Keyword search still cannot find number tables whose wording differs from the question.
+  - **The article's setup (hybrid → reranker) reached 0.400, merged 0.420**: better than hybrid alone, still below meaning search alone.
+  - **Try 2 (stronger reranker `BAAI/bge-reranker-v2-m3`) was stopped** at ~34 of 150 questions (~26 s per question); its scores so far are cached, so it can resume later.
+- **Decision:** keep **reranker merged with meaning search** (`configs/exp4_rerank_fused.yaml`). **New best: hit@5 0.540.** Cost: ~11 s extra per question on an M1 for new questions (cached for these 150).
+- **Run:** `results/runs/20261207-001735_exp4_rerank_fused_referenced` (an earlier run with this name was invalid: the search code had been reverted mid-run, so it did not merge; it was deleted).
 
 ## exp5: Question rewriting
 - **Problem:** wording mismatch, the largest real cause (4 of 11 practice misses). Ratio questions use analyst words ("quick ratio"); the page with the numbers is a table that never uses them.

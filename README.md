@@ -20,8 +20,11 @@ Reported on **all 150** questions, of which 21 are practice ("debug") questions 
 | exp2 | + table-aware chunking | 0.247 | 0.353 | 0.440 | 0.567 | – | – |
 | fix A | + one chunk per page (on exp1 chunks) | 0.213 | 0.367 | 0.460 | 0.553 | – | – |
 | exp2b | table chunks only (vs fix A row) | 0.227 | 0.367 | 0.447 | 0.547 | – | – |
-| exp3 | + hybrid (BM25 + dense) | – | – | – | – | – | – |
-| exp4 | + reranker | – | – | – | – | – | – |
+| exp3 | hybrid BM25 + dense (vs fix A row) | 0.127 | 0.213 | 0.287 | 0.507 | – | – |
+| clean | + question cleaning, instructions removed (vs fix A row) | 0.213 | 0.387 | 0.500 | 0.593 | – | – |
+| A3 | tables and text searched separately (vs clean row) | 0.247 | 0.393 | 0.467 | 0.587 | – | – |
+| exp4 | + reranker bge-reranker-base (vs clean row) | 0.160 | 0.340 | 0.413 | 0.573 | – | – |
+| exp4 merged | reranker merged with meaning search (vs clean row) | 0.240 | 0.453 | 0.540 | 0.627 | – | – |
 | exp5 | + question rewriting | – | – | – | – | – | – |
 
 The full log of runs is in [results/results.csv](results/results.csv) and the notes for each experiment are in [docs/experiments.md](docs/experiments.md).
