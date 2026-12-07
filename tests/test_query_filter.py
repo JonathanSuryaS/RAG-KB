@@ -63,3 +63,27 @@ def test_clean_query_none_and_company():
     q = "Who are the primary customers of Boeing as of FY2022?"
     assert clean_query(q, "none") == q
     assert "Boeing" not in clean_query(q, "instructions_company")
+
+
+# ---- numeric grading (src/grade.py) ----
+from src.grade import _numeric_close, reference_number  # noqa: E402
+
+
+@pytest.mark.parametrize("pred,reference,ok", [
+    (1577.0, "$1577.00", True),
+    (1580.0, "$1577.00", True),     # within 1%
+    (1650.0, "$1577.00", False),
+    (0.67, "0.66", True),           # rounding of a 2-decimal ratio
+    (0.70, "0.66", False),
+    (10.3, "10.3%", True),
+    (0.103, "10.3%", True),         # percentage given as a fraction
+    (11.0, "10.3%", False),
+    (-0.02, "-0.02", True),
+])
+def test_numeric_grading(pred, reference, ok):
+    assert _numeric_close(pred, reference_number(reference), reference) is ok
+
+
+def test_reference_number_only_for_plain_numbers():
+    assert reference_number("$1577.00") == 1577.0
+    assert reference_number("The quick ratio was 0.96") is None

@@ -32,8 +32,32 @@ MIN_INTERVAL = 3.2          # seconds between requests: at most ~18.75 per minut
 MAX_OUTPUT_TOKENS = 4096    # gateway maximum per request
 RETRIES = 5
 
+# Prices in IDR per 1M tokens (input, output), from https://router.nibie.app/models on 2026-12-07.
+# Reasoning ("thinking") tokens are billed as output.
+PRICES_IDR_PER_M = {"deepseek-v4.1-flash-1017": (2790, 11160)}
+
 _lock = threading.Lock()
 _last_call = 0.0
+USAGE = {"calls": 0, "input_tokens": 0, "output_tokens": 0, "reasoning_tokens": 0, "cost_idr": 0.0}
+
+
+def _record(model: str, metadata: dict) -> None:
+    u = metadata.get("token_usage") or {}
+    inp, out = u.get("prompt_tokens", 0) or 0, u.get("completion_tokens", 0) or 0
+    reasoning = (u.get("completion_tokens_details") or {}).get("reasoning_tokens", 0) or 0
+    price_in, price_out = PRICES_IDR_PER_M.get(model, (0, 0))
+    with _lock:
+        USAGE["calls"] += 1
+        USAGE["input_tokens"] += inp
+        USAGE["output_tokens"] += out
+        USAGE["reasoning_tokens"] += reasoning
+        USAGE["cost_idr"] += (inp * price_in + out * price_out) / 1_000_000
+
+
+def usage_summary() -> str:
+    u = USAGE
+    return (f"{u['calls']} LLM calls, {u['input_tokens']:,} input + {u['output_tokens']:,} output tokens "
+            f"({u['reasoning_tokens']:,} of them thinking), about Rp{u['cost_idr']:,.0f}")
 
 
 @cache
@@ -76,6 +100,7 @@ def chat(messages: list, model: str, temperature: float = 0.0, max_tokens: int =
                 raise
             time.sleep(5 * (attempt + 1))
             continue
+        _record(model, reply.response_metadata)
         if not reply.content and reply.response_metadata.get("finish_reason") == "length":
             raise RuntimeError(f"Empty answer: max_tokens={max_tokens} was used up by the model's "
                                "thinking. Raise max_tokens.")

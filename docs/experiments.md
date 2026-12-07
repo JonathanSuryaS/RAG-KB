@@ -239,6 +239,25 @@ Not fixed by search, handled by measurement instead:
 - **Decision:** keep **reranker merged with meaning search** (`configs/exp4_rerank_fused.yaml`). **New best: hit@5 0.540.** Cost: ~11 s extra per question on an M1 for new questions (cached for these 150).
 - **Run:** `results/runs/20261207-001735_exp4_rerank_fused_referenced` (an earlier run with this name was invalid: the search code had been reverted mid-run, so it did not merge; it was deleted).
 
+## Step 2: answers ✅
+- **What:** the LLM (`deepseek-v4.1-flash-1017` via NibieRouter, `src/llm.py`) answers from the top 5 chunks only, citing which excerpts it used, and says "not found" instead of guessing (`src/generate.py`). Grading (`src/grade.py`): plain-number references (52 of 150) in code, within 1% or one unit of the reference's last decimal; other answers by an LLM judge. Configs `configs/answers_best.yaml` (search = `exp4_rerank_fused`) and `configs/answers_baseline.yaml` (search = `exp0_baseline`). Interactive viewer: `scripts/ask.py`.
+- **Result (84-filing corpus, all 150 questions):**
+
+  | Search setup | hit@5 | **Correct answers** | Partially correct | Said "not found" | Answered but wrong |
+  |---|---|---|---|---|---|
+  | Baseline | 0.353 | **0.393** (59), 95% CI 0.32–0.47 | 3 | 79 | 9 |
+  | Best (filter + cleaning + merged reranker) | 0.540 | **0.520** (78), 95% CI 0.44–0.60 | 5 | 54 | 13 |
+
+  - **Best vs baseline: 25 questions fixed, 6 broken** (sign test p = 0.0009): better search clearly gives better answers.
+  - By question type (correct, best setup): single-figure 0.68, analyst-style 0.38, expert-written 0.50.
+  - **When the gold page is in the top 5, 79% of answers are correct** (64 of 81); 10 of those 81 still say "not found" (e.g. the chunk of the right page lacks the needed row, or a second page is needed).
+  - **When the gold page is missed, 20% are still correct** (14 of 69): the answer was on another page, confirming that the strict page score undercounts.
+  - The model mostly **declines rather than guesses**: 54 "not found" vs 13 wrong answers. Most remaining errors are retrieval failures, not hallucinations.
+  - Code-graded numbers: 92% correct when the model answered (n=38); judge-graded: 74% (n=58).
+- **Judge check:** 27 practice answers reviewed in [judge_check.md](judge_check.md). Mostly fair; one case too strict (Ulta fiscal-year naming), one ambiguous (J&J adjusted vs adjusted operational EPS), and one held-out case too lenient (1.5 vs 1.7 margin decline).
+- **Cost:** about Rp1,900 per 150-question run (~208 LLM calls, ~476k input + 51k output tokens, 37k of them thinking). 1 question per run used up the 4,096-token thinking limit and was recorded as "no answer".
+- **Runs:** `results/runs/20261207-143137_answers_best_referenced`, `results/runs/20261207-145019_answers_baseline_referenced`
+
 ## exp5: Question rewriting
 - **Problem:** wording mismatch, the largest real cause (4 of 11 practice misses). Ratio questions use analyst words ("quick ratio"); the page with the numbers is a table that never uses them.
 - **Change:** before searching, an LLM rewrites the question into the items it needs, e.g. "Is 3M's quick ratio healthy?" → "3M balance sheet: cash, marketable securities, receivables, current liabilities".
