@@ -30,9 +30,13 @@ class Retrieved:
 @dataclass
 class Answer:
     answer: str
-    doc_name: str | None
-    cited_pages: list[int]
-    retrieved: list[Retrieved] = field(default_factory=list)
+    doc_name: str | None       # report of the first cited excerpt
+    cited_pages: list[int]     # 0-indexed pages of the cited excerpts
+    retrieved: list[Retrieved] = field(default_factory=list)  # the excerpts the LLM was shown
+    final_value: float | None = None   # main number of the answer, in the unit asked (None: text)
+    found: bool = True                 # False: the LLM said the excerpts lack the information
+    cited_chunks: list[str] = field(default_factory=list)
+    parse_error: bool = False          # the reply was not valid JSON (answer = raw reply)
 
 
 @dataclass
