@@ -168,6 +168,7 @@ python scripts/setup_pinecone.py                # create the Pinecone index
 python -m src.index --config configs/rewrite_a.yaml          # chunk, embed, upload
 
 python scripts/ask.py                           # interactive: watch one question go through
+uv pip install -e ".[api]" && uvicorn api.main:app --port 8000   # web API; try it at http://localhost:8000/docs
 python -m src.evaluate --config configs/rewrite_a.yaml       # score all 150 (~20 min, ~Rp2,000)
 python -m src.evaluate --config configs/rewrite_a.yaml --limit 5        # quick test
 python -m src.evaluate --config configs/exp0_baseline.yaml --retrieval-only   # pages only, no LLM
@@ -194,4 +195,11 @@ docs/         experiments.md (every experiment), error_analysis.md, results_rewr
               results), judge_check.md, talking_points.md, brief.md
 results/      results.csv (all runs, committed); per-run predictions (not committed)
 tests/        filter, cleaning, rewriting and grading tests (pytest)
+
+In progress (product roadmap, see docs/architecture.md):
+api/          FastAPI backend wrapping src/ (/ask, /questions, /companies, /pages/…png)  ✅ docs/api.md
+ui/           user interface (chat, cited PDF pages)
+docker/, docker-compose.yml   containers
+.github/workflows/            CI
+deploy/       cloud deployment and guardrails
 ```
