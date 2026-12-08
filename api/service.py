@@ -7,6 +7,7 @@ keeps the local models and the LLM gateway's 20-requests-per-minute limit safe.
 """
 
 import json
+import math
 import threading
 import time
 from urllib.parse import quote
@@ -21,7 +22,7 @@ from src.query_filter import find_companies, find_years, year_range
 from src.retrieve import retrieve, search_texts
 from src.schema import Question
 
-from .pages import value_variants
+from .pages import contains_value, page_with_value, value_variants
 from .schemas import AskResponse, BenchmarkQuestion, Grade, Page, Trace
 
 SETUPS = {
@@ -29,6 +30,10 @@ SETUPS = {
     "before_rewrite": "configs/answers_best.yaml",  # hit@5 0.540, answers 0.520
     "baseline": "configs/answers_baseline.yaml",    # hit@5 0.353, answers 0.393
 }
+class UnknownQuestion(Exception):
+    """A FinanceBench question id that doesn't exist (the API turns it into HTTP 404)."""
+
+
 TYPES = {"metrics-generated": "single-figure", "domain-relevant": "analyst-style",
          "novel-generated": "expert-written"}
 
@@ -38,8 +43,9 @@ class RagService:
         self._setups: dict[str, tuple[dict, object]] = {}
         self._lock = threading.Lock()
         self.questions = {q.qid: q for q in load_questions()}
-        self.references = {json.loads(l)["financebench_id"]: json.loads(l)["answer"]
-                           for l in open(DATA / "financebench.jsonl")}
+        with open(DATA / "financebench.jsonl") as f:
+            rows = [json.loads(line) for line in f]
+        self.references = {r["financebench_id"]: r["answer"] for r in rows}
 
     def load(self, setup: str) -> tuple[dict, object]:
         """Config + Pinecone store for a setup, loaded once (models load on first use)."""
@@ -55,7 +61,7 @@ class RagService:
 
     def ask(self, question: str, setup: str = "final", qid: str | None = None) -> AskResponse:
         if qid is not None and qid not in self.questions:
-            raise KeyError(qid)
+            raise UnknownQuestion(qid)
         q = self.questions[qid] if qid else Question(
             qid="your-question", question=question, reference_answer="", doc_name="", company="",
             gold_pages=[])
@@ -63,8 +69,8 @@ class RagService:
         with self._lock:
             calls0, cost0 = USAGE["calls"], USAGE["cost_idr"]
             cfg, store = self.load(setup)
+            t = time.time()  # includes the LLM rewrite (search_texts) when the question is new
             texts = search_texts(q.question, cfg)
-            t = time.time()
             retrieved = retrieve(q, store, cfg)
             t_search = time.time() - t
             t = time.time()
@@ -73,14 +79,20 @@ class RagService:
             g = grade(q.question, reference, ans, cfg["evaluate"]["judge_model"]) if reference else None
             cost = {"llm_calls": USAGE["calls"] - calls0, "idr": round(USAGE["cost_idr"] - cost0, 1)}
 
+        final_value = ans.final_value if ans.final_value is not None and math.isfinite(ans.final_value) else None
         cited = set(ans.cited_chunks)
-        variants = value_variants(ans.final_value) if ans.final_value is not None else []
+        variants = value_variants(final_value) if final_value is not None else []
 
         def page(r) -> Page:
             c, d = r.chunk, r.detail or {}
-            hl = next((v for v in variants if v in c.text), None) if c.chunk_id in cited else None
-            url = f"/pages/{c.doc_name}/{c.pages[0] + 1}.png" + (f"?highlight={quote(hl)}" if hl else "")
-            return Page(doc_name=c.doc_name, page=c.pages[0] + 1, image_url=url,
+            # highlight the answer's number on cited pages, as a whole number only (see pages.py)
+            hl = (next((v for v in variants if contains_value(c.text, v)), None)
+                  if c.chunk_id in cited else None)
+            shown = c.pages[0] + 1
+            if hl and len(c.pages) > 1:  # a chunk spanning pages: show the page holding the value
+                shown = page_with_value(c.doc_name, [p + 1 for p in c.pages], hl) or shown
+            url = f"/pages/{c.doc_name}/{shown}.png" + (f"?highlight={quote(hl)}" if hl else "")
+            return Page(doc_name=c.doc_name, page=shown, image_url=url,
                         text=" ".join(c.text.split()), rank=r.rank,
                         search_rank=d.get("before_rerank"), reranker_rank=d.get("reranker_rank"),
                         cited=c.chunk_id in cited,
@@ -91,7 +103,7 @@ class RagService:
         years = find_years(q.question)
         return AskResponse(
             question=" ".join(q.question.split()), setup=setup, answer=ans.answer,
-            final_value=ans.final_value, found=ans.found,
+            final_value=final_value, found=ans.found,
             cited_pages=[p for p in top if p.cited],
             trace=Trace(companies=find_companies(q.question), years=years,
                         report_years_allowed=year_range(years), search_text=texts["search"],

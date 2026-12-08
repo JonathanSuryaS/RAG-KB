@@ -273,12 +273,17 @@ Text references (e.g. "Yes, the gain on … JV transaction") go to the LLM judge
 pages the answer's number is looked up in the text to make the highlight link:
 ```
 value_variants(1577.0) → ["1,577", "1577", "1,577.0", "1,577.00", "1577.00"]
-"1,577" is in the page 60 text → image_url "/pages/3M_2018_10K/60.png?highlight=1%2C577"
+contains_value(page 60 text, "1,577") → True    (a whole number: "(1,577)" counts, "21,577" wouldn't)
+→ image_url "/pages/3M_2018_10K/60.png?highlight=1%2C577"
 ```
 Everything is packed into an `AskResponse`, which FastAPI turns into JSON.
 
 **Syntax notes**
-- **`next((v for v in variants if v in c.text), None)`:** the first variant found in the text, or None.
+- **`next((v for v in variants if contains_value(c.text, v)), None)`:** the first variant found in the
+  text as a whole number, or None.
+- **Fixed after code review:** non-finite numbers (`inf`, `nan`) and values with fewer than 3 digits give no
+  variants (a "7" would match everywhere), and a 404 is only returned for a truly unknown question id
+  (`except UnknownQuestion:` instead of catching every `KeyError`).
 - **`f"{n:,}"`:** format with thousands separators: 1577 → "1,577". `f"{v:.2f}"` → 2 decimals.
 - **`quote("1,577")`** → `"1%2C577"`: makes text safe inside a URL.
 - **`set(c.pages) & set(q.gold_pages)`:** `&` = items in both sets (non-empty means "it's a gold page").
@@ -290,12 +295,17 @@ Everything is packed into an `AskResponse`, which FastAPI turns into JSON.
 **Where:** [api/main.py](../api/main.py) `page_image()` → [api/pages.py](../api/pages.py) `render_page()`
 
 **What:** the UI loads `/pages/3M_2018_10K/60.png?highlight=1%2C577`. `render_page()` checks the report name
-is real (so nobody can read other files), opens the PDF, finds "1,577" on page 60 with
-`page.search_for()`, adds a yellow highlight **in memory only**, and renders a PNG at 2× resolution.
-Images are cached in `indexes/page_images/`.
+is real (so nobody can read other files), opens the PDF, goes through the page's words
+(`page.get_text("words")`, each with its position), and adds a yellow highlight **in memory only** on every
+word that equals "1,577" once brackets and `$` are stripped. Then it renders a PNG at 2× resolution.
+Plain pages are cached on disk; highlighted ones in memory (`@lru_cache(maxsize=128)`).
 
 **Syntax notes**
 - **`raise FileNotFoundError(doc_name)`** in `render_page()` + `except FileNotFoundError: raise HTTPException(404, …)`
   in the endpoint: the helper raises a normal Python error, the API layer turns it into an HTTP error.
 - **`with pymupdf.open(path) as pdf:`:** the file is closed automatically when the block ends, even after an error.
 - **`pathlib` paths:** `CACHE / "page_images" / "x.png"`: `/` joins path parts.
+- **`@lru_cache(maxsize=128)`:** like `@cache`, but keeps only the 128 most recently used results and drops
+  the oldest. Used for highlighted images, so random `highlight` values can't use unlimited memory.
+- **Atomic write:** write to `x.png.<pid>.tmp`, then `os.replace(tmp, path)`. The swap happens in one step, so
+  another request never reads a half-written image.

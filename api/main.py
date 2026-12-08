@@ -24,7 +24,7 @@ from src.query_filter import companies
 
 from .pages import known_reports, render_page
 from .schemas import AskRequest, AskResponse, BenchmarkQuestion
-from .service import RagService
+from .service import RagService, UnknownQuestion
 
 service: RagService | None = None
 
@@ -43,7 +43,8 @@ app = FastAPI(title="FinanceBench RAG API", version="1.0",
               lifespan=lifespan)
 
 # Browsers only let a web UI on another port call this API if its address is allowed here.
-origins = os.environ.get("ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:8501").split(",")
+origins = [o.strip() for o in os.environ.get(
+    "ALLOWED_ORIGINS", "http://localhost:3000,http://localhost:8501").split(",") if o.strip()]
 app.add_middleware(CORSMiddleware, allow_origins=origins, allow_methods=["GET", "POST"],
                    allow_headers=["*"])
 
@@ -57,7 +58,7 @@ def health() -> dict:
 def ask(req: AskRequest) -> AskResponse:
     try:
         return service.ask(req.question, setup=req.setup, qid=req.qid)
-    except KeyError:
+    except UnknownQuestion:  # only this: other errors must surface as 500, not look like a bad qid
         raise HTTPException(404, f"Unknown FinanceBench question id: {req.qid}")
 
 

@@ -90,6 +90,22 @@ Before `yield`: startup (load questions, models, Pinecone). After `yield`: shutd
 `chunk.pages` is a list, and lists can't go in a set (they can change); tuples can.
 </details>
 
+**12b. What's the difference between `@cache` and `@lru_cache(maxsize=128)`? Why does `render_page()` use
+the second for highlighted images?**
+<details><summary>Answer</summary>
+
+`@cache` keeps every result forever; `@lru_cache(maxsize=128)` keeps only the 128 most recently used and drops
+the oldest. Anyone can request any `highlight` text, so an unlimited cache could be filled on purpose.
+</details>
+
+**12c. Why does `render_page()` write to a `.tmp` file and then call `os.replace()`, instead of writing the
+PNG directly?**
+<details><summary>Answer</summary>
+
+So two requests at the same moment can't read a half-written file: `os.replace()` swaps the complete file in
+one step.
+</details>
+
 ## Try it (5 minutes each)
 
 **13.** In a Python shell: `from src.query_filter import find_companies; find_companies("Did JnJ grow?")`.

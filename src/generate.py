@@ -16,6 +16,7 @@ pages it came from (the brief's output contract: answer text + source document +
 """
 
 import json
+import math
 import re
 
 from .llm import chat
@@ -83,6 +84,8 @@ def generate(question: Question, retrieved: list[Retrieved], cfg: dict) -> Answe
     try:
         value = float(value) if value is not None else None
     except (TypeError, ValueError):
+        value = None
+    if value is not None and not math.isfinite(value):  # "Infinity", 1e400, NaN: treat as no number
         value = None
     return Answer(
         answer=str(data.get("answer", "")).strip(),

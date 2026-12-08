@@ -107,7 +107,7 @@ curl -X POST localhost:8000/ask -H "Content-Type: application/json" \
 | `answer` | The answer, from the cited pages only |
 | `final_value` | The main number in the unit asked for; `null` for text answers |
 | `found` | `false` if the model said the pages don't contain the answer (it says so instead of guessing) |
-| `cited_pages` | The pages the model used. `image_url` highlights the answer's number when it appears on the page |
+| `cited_pages` | The pages the model used. `image_url` highlights the answer's number when it appears on the page as a whole number (values with fewer than 3 digits are not highlighted) |
 | `trace.companies`, `years`, `report_years_allowed` | What the filter read from the question, and which report years it searched |
 | `trace.search_text` | The text actually searched (the LLM rewrite in the final setup) |
 | `trace.top_pages` | The 5 pages given to the model, with their rank before (`search_rank`) and after the reranker (`reranker_rank`) |
@@ -158,10 +158,11 @@ http://localhost:8000/pages/3M_2018_10K/60.png?highlight=1%2C577
 |---|---|
 | `doc_name` | A report name, e.g. `3M_2018_10K` (from `/companies` or an `/ask` response) |
 | `page` | 1-indexed page number |
-| `highlight` (optional) | Text to highlight in yellow, e.g. `1,577` (URL-encoded: `1%2C577`); max 40 characters |
+| `highlight` (optional) | A number to highlight in yellow, e.g. `1,577` (URL-encoded: `1%2C577`); max 40 characters. Matches **whole numbers** only: `1,577` marks "(1,577)" but not "21,577" |
 
 Errors: 404 for an unknown report or a page that doesn't exist. Only real report names are accepted, so
-the endpoint can't be used to read other files. Images are cached on disk after the first request.
+the endpoint can't be used to read other files. Plain pages are cached on disk; highlighted pages are kept
+in a small in-memory cache (128 most recent), so arbitrary `highlight` values can't fill the disk.
 
 ---
 
