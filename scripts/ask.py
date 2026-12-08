@@ -27,9 +27,8 @@ from src.generate import generate  # noqa: E402
 from src.grade import grade  # noqa: E402
 from src.index import vector_store  # noqa: E402
 from src.llm import usage_summary  # noqa: E402
-from src.query_clean import clean_query  # noqa: E402
 from src.query_filter import find_companies, find_years, year_range  # noqa: E402
-from src.retrieve import retrieve  # noqa: E402
+from src.retrieve import retrieve, search_texts  # noqa: E402
 from src.schema import Question  # noqa: E402
 
 COLOR = sys.stdout.isatty()
@@ -62,9 +61,17 @@ def run(q: Question, cfg: dict, store, reference: str | None, practice: set[str]
     print(f"   company found: {companies or 'none (search all reports)'}")
     print(f"   years found:   {years or 'none'} → report years allowed: {year_range(years) or 'any'}")
 
-    header(3, "SEARCH TEXT (cleaned question)")
-    query = clean_query(q.question, cfg["retrieve"].get("clean_query", "none"))
-    print(wrap(query) + ("" if query != q.question else style("   (unchanged)", "2")))
+    texts = search_texts(q.question, cfg)
+    mode = cfg["retrieve"].get("clean_query", "none")
+    header(3, f"SEARCH TEXT ({'LLM rewrite' if mode.startswith('rewrite') else 'cleaned question'})")
+    for i, text in enumerate(texts["search"], 1):
+        label = f"   search {i}: " if len(texts["search"]) > 1 else ""
+        print((label + text) if label else wrap(text) + ("" if text != q.question else style("   (unchanged)", "2")))
+    if texts["rewrite"]:
+        rw = texts["rewrite"]
+        print(style(f"   statements/sections: {rw['statements']} | line items/terms: {rw['line_items']}", "2"))
+    if texts["rerank"] not in texts["search"] or len(texts["search"]) > 1:
+        print(style(f"   reranker judges against: {texts['rerank']}", "2"))
 
     t = time.time()
     retrieved = retrieve(q, store, cfg)

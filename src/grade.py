@@ -83,7 +83,15 @@ def grade(question: str, reference: str, answer: Answer, judge_model: str) -> di
 
     user = (f"Question: {question}\n\nReference answer: {reference}\n\n"
             f"Candidate answer: {answer.answer}")
-    reply = chat([("system", JUDGE_SYSTEM), ("user", user)], model=judge_model, max_tokens=2048)
+    try:
+        reply = chat([("system", JUDGE_SYSTEM), ("user", user)], model=judge_model, max_tokens=4096)
+    except RuntimeError as e:
+        if "Empty answer" not in str(e):
+            raise
+        # the judge's thinking used up the whole token limit: record it, don't stop the run
+        return {"method": "judge", "correct": False, "verdict": "judge_error",
+                "reason": "the judge's thinking exceeded the token limit",
+                "pred_value": None, "ref_value": None}
     m = re.search(r"\{.*\}", reply, re.S)
     try:
         data = json.loads(m.group(0)) if m else {}

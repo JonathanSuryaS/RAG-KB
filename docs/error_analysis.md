@@ -238,3 +238,20 @@ The ones left are the same kinds identified at the start, now without the easy c
 3. **Multi-page questions** (12 partly found) → sub-questions, each searched separately.
 4. **The gold label undercounts** (lenient 0.573 vs strict 0.540) → answer accuracy is the fair
    end-to-end measure.
+
+---
+
+# Update after step 3a (LLM question rewriting), 2026-12-08
+
+Current best: hit@5 **0.687**, correct answers **0.640** (96 of 150). Full list of all 150 results:
+[results_rewrite_a.md](results_rewrite_a.md).
+
+| Remaining failures (54) | Count | Main cause | Possible fix |
+|---|---|---|---|
+| Search missed → "not found" / wrong (A + B) | 31 | Mostly expert-written questions (19): specific facts deep in a report; 7 need several pages; 7 have the gold page at rank 6–10 | Sub-questions, more pages to the LLM, agent-style search |
+| Page found → "not found" (C) | 5 | Calculations needing a second statement (e.g. inventory turnover: income statement + balance sheet) | Sub-questions (one search per statement) |
+| Page found → answer differs (D) | 18 | 7 definition differences, 6 incomplete, 3 calculation/reading mistakes, 2 judgement calls | Partly not real errors; sub-questions for incomplete ones; ask the model to check its arithmetic |
+
+**What changed:** wording mismatch on calculation questions (the main cause in miss analysis 2) is largely fixed:
+single-figure questions are 49/50 in the top 5 and 45/50 answered correctly. The main remaining problems
+are finding specific facts for expert-written questions and calculations that need two statements.

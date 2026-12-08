@@ -19,9 +19,9 @@
 | A2 | Clean the question | Instruction text pulls search to wrong pages | Search with the real question only | ✅ 0.500, kept (company removal: 0.280, not kept) |
 | A3 | Tables and text searched separately | Tables lose to text in one ranking | Guarantee tables some slots | ❌ 0.467, no gain, not kept |
 | 4 | Reranker | Right page ranked too low | Move close calls (rank 6–10) into the top 5 | ❌ alone 0.413; ✅ **merged with meaning search 0.540, kept** |
-| 5 | Question rewriting | Wording mismatch | Turn ratio questions into the line items they need | Planned |
+| 3a (5) | Question rewriting with the LLM | Wording mismatch | Search in the words filings use (statements, line items) | ✅ **0.687 hit@5, 0.640 answers, kept** (version A) |
 
-**Current best setup:** exp1 chunks (fixed 512) + company/year filter + question cleaning (instructions removed) + 100 candidates re-scored by a reranker, merged with meaning-search ranking + one chunk per page: **hit@5 0.540** (`configs/exp4_rerank_fused.yaml`).
+**Current best setup:** exp1 chunks (fixed 512) + company/year filter + **LLM question rewrite** (search and reranker use the rewrite) + 100 candidates re-scored by a reranker, merged with meaning-search ranking + one chunk per page + LLM answer from the top 5: **hit@5 0.687, correct answers 0.640** (`configs/rewrite_a.yaml`).
 
 Not fixed by search, handled by measurement instead:
 
@@ -257,6 +257,50 @@ Not fixed by search, handled by measurement instead:
 - **Judge check:** 27 practice answers reviewed in [judge_check.md](judge_check.md). Mostly fair; one case too strict (Ulta fiscal-year naming), one ambiguous (J&J adjusted vs adjusted operational EPS), and one held-out case too lenient (1.5 vs 1.7 margin decline).
 - **Cost:** about Rp1,900 per 150-question run (~208 LLM calls, ~476k input + 51k output tokens, 37k of them thinking). 1 question per run used up the 4,096-token thinking limit and was recorded as "no answer".
 - **Runs:** `results/runs/20261207-143137_answers_best_referenced`, `results/runs/20261207-145019_answers_baseline_referenced`
+- **Held-out inspection (2026-12-07):** at the user's request, all 72 failures of `answers_best`, including held-out questions, were read one by one ([failures_best.md](failures_best.md)). From here on, the held-out scores are no longer an untouched test: later experiments were designed after seeing these failures, and the README must say so.
+
+## Step 3a: question rewriting with the LLM ✅ (version A kept)
+- **Problem:** the main remaining failure was wording mismatch: questions use analyst words ("quick ratio", "capital intensive", "capex") that the page holding the numbers never contains, so search found pages that *talk about* the topic instead of the statement. Also, rule-based cleaning missed new phrasings (e.g. "Respond to the question by assuming the perspective…", in 3 held-out questions).
+- **Change:** before searching, the LLM rewrites the question into filing terms: the statement(s) and line items as filings write them, or the report section for text questions, keeping company and year (`src/query_rewrite.py`). Rewrites are cached per question in `indexes/rewrites/`, so reruns are free and identical; an unusable reply falls back to the cleaned question (0 of 150 fell back). The filter and the answer step still use the original question.
+- **Prompt:** version 1 produced long keyword lists (avg 21 words, up to 37) on the 21 practice questions; a length rule was added **before any scoring** (version 2: avg 12 words, max 16), then frozen. Examples (v2):
+
+  | Question (shortened) | Rewrite |
+  |---|---|
+  | Does 3M have a healthy liquidity profile based on its quick ratio for Q2 FY2023? | 3M Q2 2023 balance sheet cash and cash equivalents accounts receivable total current liabilities |
+  | FY2022 unadjusted EBITDA less capex for PepsiCo? (Define… Respond… as an investment analyst…) | PepsiCo FY2022 income statement operating profit cash flow depreciation amortization purchases property plant equipment |
+  | Does American Water Works have positive working capital (FY2022)? | American Water Works FY2022 Consolidated Balance Sheets Total current assets Total current liabilities liquidity |
+  | Roughly how many times has JnJ sold its inventory in FY2022? | Johnson & Johnson FY2022 Cost of products sold Inventories balance sheet income statement inventory turnover |
+  | AMD segment that grew most FY21→FY22 (excl. Embedded)? | AMD fiscal 2022 segment net revenue Computing and Graphics Enterprise Embedded Semi-Custom (outdated segment names: a weak rewrite) |
+
+- **Two versions, both planned before running:**
+  - **A (`configs/rewrite_a.yaml`):** search AND rerank with the rewrite.
+  - **B (`configs/rewrite_b.yaml`):** candidates from the cleaned question AND the rewrite (two searches merged by rank); the reranker judges against the cleaned question.
+- **Result, pages (all 150 questions):**
+
+  | | hit@1 | hit@3 | hit@5 | hit@10 | MRR | all_gold@5 |
+  |---|---|---|---|---|---|---|
+  | current best before (`answers_best`) | 0.240 | 0.453 | 0.540 | 0.627 | 0.364 | 0.460 |
+  | **A: rewrite for search + reranker** | **0.440** | **0.633** | **0.687** | **0.773** | **0.550** | **0.613** |
+  | B: both texts, reranker judges original | 0.253 | 0.500 | 0.567 | 0.693 | 0.392 | 0.480 |
+
+  - **A: 31 fixed, 9 broken** (p = 0.001). By type (hit@5): single-figure 40 → **49**/50, analyst-style 19 → **30**/50, expert-written 22 → 24/50.
+  - **B: 6 fixed, 2 broken** (p = 0.29). Why B is weaker: the reranker still judges against the original wording, so the statements the rewrite found get scored down again (3M quick ratio: the balance sheet was #2 from the rewrite search but scored 0.003 against "liquidity profile… quick ratio" and ended #13; in A it scored 0.996 and ended #1).
+- **Result, answers (version A, all 150 questions):**
+
+  | | Correct | Partially | Said "not found" | Answered but wrong |
+  |---|---|---|---|---|
+  | current best before | 0.520 (78) | 5 | 54 | 13 |
+  | **A** | **0.640 (96)**, 95% CI 0.57–0.71 | 7 | 30 | 17 |
+
+  - **27 fixed, 9 broken** (p = 0.004). Single-figure questions 34 → **45**/50 (90%), analyst-style 19 → 23, expert-written 25 → 28.
+  - Examples: PepsiCo EBITDA less capex now exactly right ($11,512M + $2,763M − $5,207M = $9,068M); American Water working capital exactly right (−$1,561M).
+  - Of the 9 broken: 3 are retrieval changes (e.g. JPMorgan VaR, gold rank 1 → 7); 6 kept the same gold page but the answer or grade changed with the other pages in the top 5 (e.g. AMD misread which cash flow was largest). Small differences between runs are noisy.
+- **The failures shifted** (all 54 listed in [results_rewrite_a.md](results_rewrite_a.md)): search misses 55 → 31; "right page found, answer differs" 7 → 18. Those 18, read one by one: 7 definition differences (e.g. quick ratio as cash + receivables vs the reference's broader definition; PayPal working capital), 6 incomplete answers (often a second page missing), 3 genuine calculation/reading mistakes (e.g. "debt increased from $150,868M to $150,639M"), 2 judgement calls (same numbers, different conclusion). About 10 of the 54 failures are arguably not real errors.
+- **Robustness fix found here:** the judge call can also run out of thinking tokens; it now uses 4,096 and records "judge_error" instead of stopping the run (0 occurred in the final run).
+- **Honesty note:** this step was designed after all failures of the previous best setup, including held-out questions, had been read. The rewrite instructions are general (no question-specific content) and were frozen before scoring.
+- **Cost:** rewriting all 150 questions ~Rp400 (cached); the answer run ~Rp2,000.
+- **Decision:** keep **version A**. New best: **hit@5 0.687, correct answers 0.640** (start of project: 0.353 and 0.393).
+- **Runs:** `results/runs/20261207-233237_rewrite_a_referenced` (pages), `results/runs/20261208-000724_rewrite_b_referenced` (pages), `results/runs/20261208-004322_rewrite_a_referenced` (pages + answers)
 
 ## exp5: Question rewriting
 - **Problem:** wording mismatch, the largest real cause (4 of 11 practice misses). Ratio questions use analyst words ("quick ratio"); the page with the numbers is a table that never uses them.

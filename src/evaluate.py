@@ -42,8 +42,7 @@ from .generate import generate
 from .grade import grade
 from .llm import USAGE, usage_summary
 from .index import vector_store
-from .query_clean import clean_query
-from .retrieve import build_filter, retrieve
+from .retrieve import build_filter, retrieve, search_texts
 from .schema import Question, Retrieved
 
 RESULTS = ROOT / "results"
@@ -179,7 +178,8 @@ def main() -> None:
         preds.append({
             "qid": q.qid, "question_type": q.question_type, "doc_name": q.doc_name,
             "gold_pages": q.gold_pages, "filter": build_filter(q, cfg),
-            "query": clean_query(q.question, cfg["retrieve"].get("clean_query", "none")),
+            "query": search_texts(q.question, cfg)["search"][0],
+            "search_texts": search_texts(q.question, cfg),
             "page_rank": first_hit_rank(retrieved, q),
             "doc_rank": first_hit_rank(retrieved, q, need_page=False),
             "all_gold_rank": all_gold_rank(saved, q.doc_name, q.gold_pages),

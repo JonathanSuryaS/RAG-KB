@@ -87,3 +87,27 @@ def test_numeric_grading(pred, reference, ok):
 def test_reference_number_only_for_plain_numbers():
     assert reference_number("$1577.00") == 1577.0
     assert reference_number("The quick ratio was 0.96") is None
+
+
+# ---- query rewriting (src/query_rewrite.py), with a fake LLM ----
+import src.query_rewrite as qr  # noqa: E402
+
+
+def test_rewrite_parse_and_fallback():
+    good = '```json\n{"statements": ["balance sheet"], "line_items": ["Total current assets"], ' \
+           '"search_query": "Costco FY2021 balance sheet: total assets"}\n```'
+    assert qr._parse(good)["search_query"] == "Costco FY2021 balance sheet: total assets"
+    assert qr._parse("not json at all") is None
+    assert qr._parse('{"search_query": "too short"}') is None
+
+
+def test_rewrite_is_cached(tmp_path, monkeypatch):
+    calls = []
+    monkeypatch.setattr(qr, "CACHE", tmp_path)
+    monkeypatch.setattr(qr, "_CACHE", {})
+    monkeypatch.setattr(qr, "chat", lambda *a, **k: calls.append(1) or
+                        '{"statements": [], "line_items": [], "search_query": "Nike FY2019 balance sheet total current assets"}')
+    first = qr.rewrite("How much total current assets did Nike have in FY2019?", "fake-model")
+    monkeypatch.setattr(qr, "_CACHE", {})  # fresh process: must read the saved file, not call the LLM
+    second = qr.rewrite("How much total current assets did Nike have in FY2019?", "fake-model")
+    assert first == second and len(calls) == 1

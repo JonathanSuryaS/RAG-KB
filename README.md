@@ -25,7 +25,8 @@ Reported on **all 150** questions, of which 21 are practice ("debug") questions 
 | A3 | tables and text searched separately (vs clean row) | 0.247 | 0.393 | 0.467 | 0.587 | – | – |
 | exp4 | + reranker bge-reranker-base (vs clean row) | 0.160 | 0.340 | 0.413 | 0.573 | – | – |
 | exp4 merged | reranker merged with meaning search (vs clean row) | 0.240 | 0.453 | 0.540 | 0.627 | 0.520 | – |
-| exp5 | + question rewriting | – | – | – | – | – | – |
+| 3a-A | + LLM question rewrite, for search and reranker (vs exp4 merged) | 0.440 | 0.633 | **0.687** | 0.773 | **0.640** | – |
+| 3a-B | rewrite + original merged, reranker judges original (vs exp4 merged) | 0.253 | 0.500 | 0.567 | 0.693 | – | – |
 
 The full log of runs is in [results/results.csv](results/results.csv) and the notes for each experiment are in [docs/experiments.md](docs/experiments.md).
 
@@ -59,7 +60,7 @@ PDF ──ingest──> chunks ──index──> dense (Pinecone) / BM25 ──
 - **hit@k**: the gold document and a gold page are among the top-k retrieved chunks.
 - **Answer accuracy**: numeric answers are normalized and compared within a relative tolerance; text answers are scored by an LLM judge against the reference answer.
 - **Faithfulness**: an LLM judge checks whether the answer is supported by the retrieved context.
-- **Question sets**: all 150 questions are reported. 21 are practice ("debug") questions that may be inspected while building: 20 drawn once with a fixed seed, plus one (3M FY2018 capex) moved over because it was inspected during the baseline. The other 129 ("heldout") are scored separately and not inspected individually before the final error analysis.
+- **Question sets**: all 150 questions are reported. 21 are practice ("debug") questions that may be inspected while building: 20 drawn once with a fixed seed, plus one (3M FY2018 capex) moved over because it was inspected during the baseline. The other 129 ("heldout") are scored separately and not inspected individually before the final error analysis. **Note:** on 2026-12-07 all failures of the best setup were inspected, including held-out questions; experiments after that date were designed with that knowledge.
 - **Reproducibility**: each run stores its resolved config and git commit, and the same config with the same seed gives the same metrics.
 
 ## Quickstart

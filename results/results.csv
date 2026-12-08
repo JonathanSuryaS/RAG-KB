@@ -59,3 +59,12 @@ run_id,timestamp,config,git_commit,corpus,split,n_questions,hit@1,hit@3,hit@5,hi
 20261207-145019_answers_baseline_referenced,2026-12-07 15:03:11,answers_baseline.yaml,7df8eb1-dirty,referenced,all,150,0.1733,0.28,0.3533,0.4667,0.8133,0.2549,0.2867,0.3933,,step2 answers_baseline
 20261207-145019_answers_baseline_referenced,2026-12-07 15:03:11,answers_baseline.yaml,7df8eb1-dirty,referenced,heldout,129,0.1705,0.2713,0.3333,0.4496,0.7984,0.2461,0.2636,0.3876,,step2 answers_baseline
 20261207-145019_answers_baseline_referenced,2026-12-07 15:03:11,answers_baseline.yaml,7df8eb1-dirty,referenced,debug,21,0.1905,0.3333,0.4762,0.5714,0.9048,0.3091,0.4286,0.4286,,step2 answers_baseline
+20261207-233237_rewrite_a_referenced,2026-12-08 00:07:05,rewrite_a.yaml,5cc5502-dirty,referenced,all,150,0.44,0.6333,0.6867,0.7733,0.9467,0.5503,0.6133,,,step3a rewrite_a (prompt v2)
+20261207-233237_rewrite_a_referenced,2026-12-08 00:07:05,rewrite_a.yaml,5cc5502-dirty,referenced,heldout,129,0.4419,0.6279,0.6899,0.7597,0.9612,0.549,0.6124,,,step3a rewrite_a (prompt v2)
+20261207-233237_rewrite_a_referenced,2026-12-08 00:07:05,rewrite_a.yaml,5cc5502-dirty,referenced,debug,21,0.4286,0.6667,0.6667,0.8571,0.8571,0.558,0.619,,,step3a rewrite_a (prompt v2)
+20261208-000724_rewrite_b_referenced,2026-12-08 00:16:50,rewrite_b.yaml,5cc5502-dirty,referenced,all,150,0.2533,0.5,0.5667,0.6933,0.9533,0.3919,0.48,,,step3a rewrite_b (prompt v2)
+20261208-000724_rewrite_b_referenced,2026-12-08 00:16:50,rewrite_b.yaml,5cc5502-dirty,referenced,heldout,129,0.2403,0.4806,0.5504,0.6899,0.969,0.3796,0.4574,,,step3a rewrite_b (prompt v2)
+20261208-000724_rewrite_b_referenced,2026-12-08 00:16:50,rewrite_b.yaml,5cc5502-dirty,referenced,debug,21,0.3333,0.619,0.6667,0.7143,0.8571,0.4672,0.619,,,step3a rewrite_b (prompt v2)
+20261208-004322_rewrite_a_referenced,2026-12-08 00:58:31,rewrite_a.yaml,5cc5502-dirty,referenced,all,150,0.44,0.6333,0.6867,0.7733,0.9467,0.5503,0.6133,0.64,,step3a rewrite_a with answers (prompt v2)
+20261208-004322_rewrite_a_referenced,2026-12-08 00:58:31,rewrite_a.yaml,5cc5502-dirty,referenced,heldout,129,0.4419,0.6279,0.6899,0.7597,0.9612,0.549,0.6124,0.6434,,step3a rewrite_a with answers (prompt v2)
+20261208-004322_rewrite_a_referenced,2026-12-08 00:58:31,rewrite_a.yaml,5cc5502-dirty,referenced,debug,21,0.4286,0.6667,0.6667,0.8571,0.8571,0.558,0.619,0.619,,step3a rewrite_a with answers (prompt v2)
