@@ -1,5 +1,56 @@
 # Error analysis
 
+## Final summary (final setup, `configs/rewrite_a.yaml`)
+
+**96 of 150 answers correct (0.640); the gold page is in the top 5 for 103 (0.687).**
+All 150 results, one by one: [results_rewrite_a.md](results_rewrite_a.md).
+
+### Where the 54 failures happen
+
+```
+150 questions
+ ├─ 96 correct
+ └─ 54 not correct
+     ├─ search did NOT find the gold page (31)
+     │    ├─ A: model said "not found"        25
+     │    └─ B: model answered, but wrong      6
+     └─ search DID find the gold page (23)
+          ├─ C: model still said "not found"   5   (usually a second statement was missing)
+          └─ D: model answered, but wrong     18   (7 definition differences, 6 incomplete,
+                                                    3 calculation/reading mistakes, 2 judgement calls)
+```
+
+Where the gold page ends up (top 100 list): top 5 for 103, rank 6–10 for 13, rank 11–100 for 28,
+not in the top 100 for 6. Lenient hit@5 (a top-5 page from the same company contains the answer's
+number): 0.713 vs strict 0.687.
+
+### What kinds of questions still fail
+
+| Kind | ~Count | Example | Why it's hard | Fixable? |
+|---|---|---|---|---|
+| Calculations needing two statements | 10 | Inventory turnover (income statement + balance sheet) | One search finds one statement well; the other is missing | Yes: sub-questions |
+| Specific facts in the notes | 12 | American Express's main geographies; AMCOR's acquisitions | A few sentences in a 150-page report; the rewrite can name the section, not the paragraph | Hard |
+| Quarterly reports and press releases | 9 | JPMorgan segment results for one quarter (4 JPM questions) | Near-identical quarters and annual reports compete | Possibly: document-type boost |
+| Definition differences | 7 | Quick ratio 0.85 (cash + receivables) vs reference 0.96; PayPal working capital | The right page was found; the reference uses another definition | No: benchmark ambiguity |
+| Incomplete answers | 6 | 1 of 2 Best Buy acquisitions; 1 of 2 PepsiCo credit agreements | The answer is spread over several places | Partly |
+| Genuine model mistakes | 3–5 | "Debt increased from $150,868M to $150,639M" | Misread numbers or direction | Partly: self-check |
+| "Explain why" questions | 3 | What drove J&J's gross margin change | Explanation paragraph is far from the numbers, worded differently | Hard |
+| Question names no company | 3 | Board nominees with more votes against | The company/year filter can't apply | No |
+| Judgement calls | 2 | Verizon quick ratio 0.55: "healthy" or not | Same numbers, different opinion | No |
+
+### How the failures changed over the project
+
+| Stage | Main failure |
+|---|---|
+| Baseline (0.353 hit@5) | Wrong filing: other companies and years crowd the top 5 |
+| After the filter, cleaning and reranker merge (0.540) | Wording mismatch: analyst words vs statement line items |
+| Final, after the LLM rewrite (0.687 / 0.640 answers) | Specific facts deep in reports; calculations needing two statements; definition differences |
+
+The sections below are the history of the analysis, in order: the baseline (practice questions only),
+miss analysis 2 (after the reranker), and the update after step 3a.
+
+---
+
 ## Baseline search: why did it miss?
 
 ### What we looked at
