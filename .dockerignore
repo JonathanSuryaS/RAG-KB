@@ -1,0 +1,15 @@
+# Keep secrets, data, caches and local tooling out of Docker images.
+.env
+.venv/
+.git/
+.github/
+data/
+indexes/
+results/runs/
+**/__pycache__/
+*.pyc
+.pytest_cache/
+.ruff_cache/
+*.egg-info/
+.DS_Store
+.streamlit/secrets.toml
