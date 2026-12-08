@@ -23,6 +23,10 @@
 - metadata filters are passed to Pinecone as a query filter
 - clean_query: none | instructions | instructions_company (see query_clean.py): the text that
     is SEARCHED; the company/year filter always reads the original question
+    | rewrite | rewrite_plus (step 3a, see query_rewrite.py; model: retrieve.rewrite_model):
+    rewrite       search AND rerank with the LLM's rewrite of the question into filing terms
+    rewrite_plus  candidates from the cleaned question AND the rewrite (merged by rank, RRF);
+                  the reranker judges against the cleaned question
 - one_chunk_per_page (default false): fetch `fetch_k` candidates, keep the best chunk per page, up to top_k
 
 The corpus (`ingest.corpus`) is also applied as a filter: `referenced` restricts search to the
@@ -38,6 +42,7 @@ from sentence_transformers import CrossEncoder
 from .index import chunk_from_metadata
 from .keyword_search import keyword_search
 from .query_clean import clean_query
+from .query_rewrite import rewrite
 from .query_filter import company_year_filter
 from .schema import Question, Retrieved
 
@@ -152,12 +157,30 @@ def _rrf(lists: list[list], rrf_k: int) -> list[tuple]:
                   key=lambda e: (-e[1], min(e[2].values()), e[0].chunk_id))
 
 
+def search_texts(question: str, cfg: dict) -> dict:
+    """The text(s) used for searching and for the reranker, per retrieve.clean_query.
+    {"search": [texts searched; >1 = several searches merged], "rerank": text, "rewrite": dict|None}"""
+    r = cfg["retrieve"]
+    mode = r.get("clean_query", "none")
+    if mode not in ("rewrite", "rewrite_plus"):
+        q = clean_query(question, mode)
+        return {"search": [q], "rerank": q, "rewrite": None}
+    cleaned = clean_query(question, "instructions")
+    rw = rewrite(question, r["rewrite_model"])
+    if rw is None:  # unusable LLM reply: behave like the current best setup
+        return {"search": [cleaned], "rerank": cleaned, "rewrite": None}
+    if mode == "rewrite":
+        return {"search": [rw["search_query"]], "rerank": rw["search_query"], "rewrite": rw}
+    return {"search": [cleaned, rw["search_query"]], "rerank": cleaned, "rewrite": rw}
+
+
 def retrieve(question: Question, store: PineconeVectorStore, cfg: dict) -> list[Retrieved]:
     r = cfg["retrieve"]
     if r["mode"] not in ("dense", "hybrid"):
         raise NotImplementedError(f"mode={r['mode']}")
     flt = build_filter(question, cfg)  # from the ORIGINAL question
-    query = clean_query(question.question, r.get("clean_query", "none"))  # the text we search with
+    texts = search_texts(question.question, cfg)
+    query = texts["search"][0]  # the text we search with (rewrite_plus: also texts["search"][1])
     # one_chunk_per_page: fetch extra candidates, then keep only the best-scoring chunk of each
     # page, so one page cannot fill several of the top slots.
     per_page = r.get("one_chunk_per_page", False)
@@ -177,6 +200,13 @@ def retrieve(question: Question, store: PineconeVectorStore, cfg: dict) -> list[
             texts = dense_search(fetch_k, {"kind": {"$eq": "text"}})
             first, second = (tables, texts) if (tables[:1] and (not texts or tables[0][1] >= texts[0][1])) else (texts, tables)
             candidates = [(c, s, {"list": c.kind}) for c, s, _ in _interleave(first, second)]
+        elif len(texts["search"]) > 1:
+            # rewrite_plus: one search per text, merged by rank (RRF); keep the top fetch_k
+            lists = []
+            for name, text in zip(("cleaned", "rewrite"), texts["search"]):
+                hits = store.similarity_search_with_score(text, k=fetch_k, filter=flt)
+                lists.append((name, [chunk_from_metadata(d.id, d.page_content, d.metadata) for d, _ in hits]))
+            candidates = _rrf(lists, r.get("rrf_k", 60))[:fetch_k]
         else:
             candidates = dense_search(fetch_k)
     else:  # hybrid
@@ -187,7 +217,7 @@ def retrieve(question: Question, store: PineconeVectorStore, cfg: dict) -> list[
         candidates = _rrf([("dense", dense), ("keyword", keyword)], r["rrf_k"])
 
     if rerank:
-        candidates = _rerank(query, candidates, r["reranker"], r.get("rerank_fusion", "none"),
+        candidates = _rerank(texts["rerank"], candidates, r["reranker"], r.get("rerank_fusion", "none"),
                              r.get("rerank_rrf_k", 60))
 
     out, seen = [], set()
